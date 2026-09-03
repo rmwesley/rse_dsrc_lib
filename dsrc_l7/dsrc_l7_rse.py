@@ -9,11 +9,12 @@ from typing_extensions import Any
 
 import pycrate_core.charpy
 from pycrate_asn1rt.asnobj_construct import CHOICE
+import uuid_extensions
 
 from axxes_asn_compiles.ASN.compiled_DSRC_instances import AXXESv1_2
 from custom_its_decoders import custom_its_per_decoders
 
-from ..globals import LOG_DIR, SETTINGS_DIR
+from ..globals import LOG_DIR, RSE_HOST_UUID_PATH, SETTINGS_DIR
 from ..bac_l7 import ops1955_bac_l7, pertel_bac_l7, tgbv_bac_l7
 from ..toll_charging_security import tc_dsrc_auth, tc_manage_toll_domains
 from ..dsrc_transactions import disk_transaction_persistence
@@ -237,6 +238,12 @@ class RseDsrcL7App():
         self.last_vst_val:dict[str, Any]|None         = None
         self.transaction_data_filename                = None
         self.transaction_uuid                         = None
+
+        # Initialize the host identifier if it is undefined!
+        if not RSE_HOST_UUID_PATH.exists():
+            with RSE_HOST_UUID_PATH.open("w") as txt_file:
+                uuid_hex:str = uuid_extensions.uuid7(as_type='str')
+                txt_file.write(uuid_hex)
 
     def update_rnd_rse(self):
         self.rnd_rse_val = compute_rnd_rse_from_session_time()

@@ -1,20 +1,12 @@
-As of now, only 32-bit Python can be used to manage the GEA TGBV beacon!!
-This is because the DLL was compiled for 32-bit systems.
+# Description
+This is a general RSE DSRC app package.
+It can be used as a standalone packag for DSRC testing thanks to the `main.py` module.
+But it is recommended to build a **Beacon Device Management** app on top of the DSRC package.
+So that data is centralized for multiple `rse_dsrc_app` installations.
+The local host RSE machines would thus share beaconId or other unique identifiers with the server.
+For that purpose, a unique UUIDv7 is set once the **RseDsrcL7App()** is instantiated for the first time!
+It is kept under `local_file_storage/rse_host_uuid.txt` by default (this dir is ignored by git).
 
-I recommend installing a 32-bit Python and creating a venv with it:
-
-Use `where.exe` to find the install location for your Python interpreter!
-Usually it is found at %AppData%\Local\Programs\Python\Python3-32\python.exe on Windows!!
-Then simply run:
-`C:\Users\Admin\AppData\Local\Programs\Python\Python312-32\python.exe -m venv .venv`
-to create a virtual environment at `.venv`!
-
-Sadly you will also need **Microsoft Visual C++ 14.0** or greater for installing fastapi on Windows (To build the `httptools` Python package):
-https://visualstudio.microsoft.com/visual-cpp-build-tools/
-
-Specifically, I installed Microsoft's Visual Studio **Build Tools** and then built the following dependencies:
-- MSVC v143 - VS 2022 C++ x64/x86 Build Tools
-- Windows 11 SDK (10.0.22621.0)
 
 Required PIP packages for running beacon code:
 - pycrate

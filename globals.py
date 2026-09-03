@@ -5,3 +5,5 @@ LOG_DIR = BASE_DIR / "logs"
 SETTINGS_DIR = BASE_DIR / "settings"
 
 WEB_FRONTEND_DIR = BASE_DIR / "fronts" / "web"
+
+RSE_HOST_UUID_PATH = BASE_DIR / "local_file_storage" / "rse_host_uuid.txt"
