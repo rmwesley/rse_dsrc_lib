@@ -2,8 +2,8 @@ import asyncio
 
 # Importing the definitions of the Python DLL loader, mainly consisting of enums and foreign functions
 # Function prototypes return foreign functions when called with a long pointer address, LPFN, as input
-from obu_dsrc_perso.dsrc_l7.efc_application import EfcApp, build_efc_app, EfcLoop, build_efc_loop_app
-from obu_dsrc_perso.dsrc_l7.dsrc_transactions import tc_single_transaction
+from rse_dsrc_app.dsrc_l7.efc_application import EfcApp, build_efc_app, EfcLoop, build_efc_loop_app
+from rse_dsrc_app.dsrc_l7.dsrc_transactions import tc_single_transaction
 
 import logging
 
