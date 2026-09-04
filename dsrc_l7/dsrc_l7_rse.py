@@ -817,8 +817,13 @@ class RseDsrcL7App():
         t_apdu_with_echo_action_req_value = ('actionRequest', echo_action_request_val)
         rse_dsrc_l7_logger.debug(f"ACTION.request of Type 15 (ECHO) being now sent...")
 
+        if close_transaction:
+            rse_dsrc_l7_logger.debug("Closing transaction...")
         response_t_apdu_json = await self.send_req_t_apdu_and_obtain_resp_t_apdu(t_apdu_with_echo_action_req_value, close_transaction=close_transaction)
         # response_t_apdu_json = send_action_request(mode=True, eid=eid, actionType=15, accessCredentialsPresent=False, actionParameter=echo_rq_value, close_transaction=close_transaction)
+
+        if close_transaction:
+            rse_dsrc_l7_logger.info("Closed transaction!")
         return response_t_apdu_json
 
     async def set_mmi(self, eid=0, close_transaction=False):
