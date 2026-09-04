@@ -26,12 +26,11 @@ EFCv5 = AXXESv1_2
 
 efc_asn_compilation = AXXESv1_2
 
-# File logger, so prevent propagation!!
 rse_dsrc_l7_logger = logging.getLogger(__name__)
-rse_dsrc_l7_logger.setLevel(logging.DEBUG)
-rse_dsrc_l7_logger.propagate = False
+rse_dsrc_l7_logger.setLevel(logging.CRITICAL)
+rse_dsrc_l7_logger.propagate = True
 
-# File loggers, so prevent propagation!!
+# File logger, so prevent propagation!!
 t_apdu_uper_logger = logging.getLogger('T_APDU_logger')
 t_apdu_uper_logger.setLevel(logging.INFO)
 t_apdu_uper_logger.propagate = False
@@ -45,6 +44,7 @@ rse_l7_logs_path.parent.mkdir(parents=True, exist_ok=True)
 file_handler = logging.FileHandler(rse_l7_logs_path)
 file_formatter = logging.Formatter("%(asctime)s - %(levelname)-8s - %(threadName)s - %(message)s")
 file_handler.setFormatter(file_formatter)
+file_handler.setLevel(logging.DEBUG)
 rse_dsrc_l7_logger.addHandler(file_handler)
 
 rse_uper_logs_path = LOG_DIR / f'beacon_logs/{logs_date_prefix}_rse_t_apdu_uper.log'
