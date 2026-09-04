@@ -14,10 +14,9 @@ disk_persist_logger = logging.getLogger(__name__)
 disk_persist_logger.setLevel(logging.INFO)
 disk_persist_logger.propagate = False
 
+# SETTING UP LOGGER FILE HANDLER
 startup_date = datetime.datetime.now()
 logs_date_prefix = startup_date.strftime('%y%m%d')
-
-# SETTING UP LOGGER FILE HANDLER
 transaction_logs_path = LOG_DIR / f'beacon_logs/{logs_date_prefix}_transactions_persistance.log'
 transaction_logs_path.parent.mkdir(parents=True, exist_ok=True)
 file_handler = logging.FileHandler(transaction_logs_path)
@@ -167,6 +166,10 @@ def get_transaction_data_header_updates(request_t_apdu_jval, response_t_apdu_jva
 def add_t_apdu_data_to_transaction_data(transaction_uuid:str, transaction_data_filename:str, request_t_apdu_jval, response_t_apdu_jval, obe_auth:bool):
     # new_transaction_phase_data_json dict is a merge of the T-APDU request and response JSON values
     new_transaction_phase_data_json = request_t_apdu_jval | response_t_apdu_jval
+
+    if not transaction_data_filename:
+        disk_persist_logger.error(f"Undefined transaction data filename (unclosed transaction?)")
+        return
 
     filepath = transactions_stg_path / transaction_data_filename
     # Getting previous (initialization phase) transaction data
