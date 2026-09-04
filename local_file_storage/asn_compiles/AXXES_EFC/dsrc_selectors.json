@@ -1,0 +1,20 @@
+{
+	"OBE_AUTH_CONTAINER_ALTERNATIVES": {
+		"ATTRIBUTE_LIST": "attrList"
+	},
+	"T_APDU_CONTAINER_ALTERNATIVES": {
+		"ACTION_REQ": "action-request",
+		"ACTION_RESP": "action-response",
+		"SET_REQ": "set-request",
+		"SET_RESP": "set-response",
+		"GET_REQ": "get-request",
+		"GET_RESP": "get-response",
+		"BST": "initialisation-request",
+		"VST": "initialisation-response"
+	},
+	"ACTION_PARAMETER_CONTAINER_ALTERNATIVES": {
+		"GET_STAMPED_REQ": "gstrq",
+		"GET_STAMPED_RESP": "gstrs",
+		"SET_MMI": "setmmirq"
+	}
+}

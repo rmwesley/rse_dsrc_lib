@@ -4,6 +4,7 @@ from typing import Any, ValuesView
 
 from pycrate_asn1rt.asnobj_construct import CHOICE
 from bidict import bidict
+
 from ..globals import BASE_DIR
 
 # AttributeAuthenticator uses attrList, see EN 15509
@@ -66,11 +67,18 @@ def encode(selector:str, value: str, container:CHOICE, choice_id_conf:bidict[str
     container.set_val(choice_val)
     return container.to_uper()
 
-def decode(uper_val:bytes, container:CHOICE, choice_id_conf:bidict[str, str]) -> tuple[str, Any]:
+def decode(uper_val:bytes, container:CHOICE, choice_id_conf:bidict[str, str]) -> tuple[str, tuple[str, Any]]:
     container.from_uper(uper_val)
     identifier, value = container.get_val()
     selector = choice_id_conf.inv[identifier]
-    return selector, value
+    return selector, (identifier, value)
+
+def decode_jval(uper_val:bytes, container:CHOICE, choice_id_conf:bidict[str, str]) -> dict:
+    container.from_uper(uper_val)
+    jval = container._to_jval()
+    identifier = next(iter(jval))
+    selector = choice_id_conf.inv[identifier]
+    return selector, jval
     
 class DsrcUperSerializer:
     def __init__(
@@ -92,12 +100,15 @@ class DsrcUperSerializer:
         self._obe_auth_choice_ids_conf = obe_auth_choice_ids_conf
         self._t_apdu_choice_ids_conf = t_apdu_choice_ids_conf
         self._action_param_choice_ids_conf = action_param_choice_ids_conf
-
-    def encode_obe_auth_val(self, selector:str, attr_val: str) -> bytes:
+        
+    def encode_obe_auth_val(self, selector:str, attr_val) -> bytes:
         return encode(selector, attr_val, self._attr_container, self._obe_auth_choice_ids_conf)
 
     def decode_obe_auth_val(self, attr_uper:bytes) -> tuple[str, Any]:
         return decode(attr_uper, self._attr_container, self._obe_auth_choice_ids_conf)
+
+    def decode_obe_auth_jval(self, attr_uper:bytes) -> dict:
+        return decode_jval(attr_uper, self._attr_container, self._obe_auth_choice_ids_conf)
 
     def encode_t_apdu(self, selector: str, t_apdu_val: Any) -> bytes:
         return encode(selector, t_apdu_val, self._t_apdu_container, self._t_apdu_choice_ids_conf)
@@ -105,11 +116,17 @@ class DsrcUperSerializer:
     def decode_t_apdu(self, t_apdu_uper: bytes) -> tuple[str, Any]:
         return decode(t_apdu_uper, self._t_apdu_container, self._t_apdu_choice_ids_conf)
 
+    def decode_t_apdu_jval(self, t_apdu_uper: bytes) -> dict:
+        return decode_jval(t_apdu_uper, self._t_apdu_container, self._t_apdu_choice_ids_conf)
+
     def encode_action_parameter(self, selector: str, action_param_val: Any) -> bytes:
         return encode(selector, action_param_val, self._attr_container, self._action_param_choice_ids_conf)
 
     def decode_action_parameter(self, action_param_uper: bytes) -> tuple[str, Any]:
         return decode(action_param_uper, self._attr_container, self._action_param_choice_ids_conf)
+
+    def decode_action_parameter_jval(self, action_param_uper: bytes) -> dict:
+        return decode_jval(action_param_uper, self._attr_container, self._action_param_choice_ids_conf)
 
 def build_serializer(compilation_name: str):
     compile_dir = BASE_DIR / "local_file_storage" / "asn_compiles" / compilation_name

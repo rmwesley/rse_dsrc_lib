@@ -26,21 +26,18 @@ disk_persist_logger.addHandler(file_handler)
 
 transactions_stg_path = BASE_DIR / 'local_file_storage/transactions'
 
-def create_transaction_data_file_from_init_phase_data(initialization_request_jval, initialization_response_jval):
+def create_transaction_data_file_from_init_phase_data(bst_jval, bst_choice, vst_jval, vst_choice):
     transaction_uuid = uuid_extensions.uuid7(as_type='str')
 
     current_td = tc_manage_toll_domains.get_current_toll_domain()
 
     # initialization_data dict is a merge of the init request and response JSON values
-    # initialization_data = initialization_request_jval | initialization_response_jval
     initialization_data = {}
-    # Merging initialisationRequest json into initialization_data json dict
-    initialization_data |= initialization_request_jval
-    # Merging initialisationResponse json into initialization_data json dict
-    initialization_data |= initialization_response_jval
+    initialization_data |= bst_jval
+    initialization_data |= vst_jval
 
-    obeManufacturerID = initialization_data['initialisationResponse']['obeConfiguration']['manufacturerID']
-    obeEquipmentClass = initialization_data['initialisationResponse']['obeConfiguration']['equipmentClass']
+    obeManufacturerID = initialization_data[vst_choice]['obeConfiguration']['manufacturerID']
+    obeEquipmentClass = initialization_data[vst_choice]['obeConfiguration']['equipmentClass']
     # equOBUId = 0
 
     # Actual data at the bottom!
@@ -56,7 +53,7 @@ def create_transaction_data_file_from_init_phase_data(initialization_request_jva
     filepath = transactions_stg_path / transaction_data_filename
 
     metadata_handler = TransactionMetadataHandler()
-    metadata_handler.create_transaction_with_init_data(current_td, initialization_request_jval, initialization_response_jval, filepath.name, transaction_uuid)
+    metadata_handler.create_transaction_with_init_data(current_td, bst_jval, bst_choice, vst_jval, vst_choice, filepath.name, transaction_uuid)
 
     with filepath.open('w') as json_file:
         transaction_data = {}

@@ -38,18 +38,18 @@ class TransactionMetadataHandler:
             ''')
             conn.commit()
 
-    def create_transaction_with_init_data(self, td_name, initialization_request_jval, initialization_response_jval, transaction_log_filename, transaction_uuid):
+    def create_transaction_with_init_data(self, td_name, bst_jval, bst_choice, vst_jval, vst_choice, transaction_log_filename, transaction_uuid):
         with sqlite3.connect(self.db_path) as conn:
             rseTdName = td_name
 
             creation_ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
             update_ts = creation_ts
 
-            rseManufacturerId = initialization_request_jval['initialisationRequest']['rsu']['manufacturerid']
-            beaconIndividualId = initialization_request_jval['initialisationRequest']['rsu']['individualid']
-            obeEquipmentClass = initialization_response_jval['initialisationResponse']['obeConfiguration']['equipmentClass']
-            obeManufacturerId = initialization_response_jval['initialisationResponse']['obeConfiguration']['manufacturerID']
-            obeStatus = initialization_response_jval['initialisationResponse']['obeConfiguration']['obeStatus']
+            rseManufacturerId = bst_jval[bst_choice]['rsu']['manufacturerid']
+            beaconIndividualId = bst_jval[bst_choice]['rsu']['individualid']
+            obeEquipmentClass = vst_jval[vst_choice]['obeConfiguration']['equipmentClass']
+            obeManufacturerId = vst_jval[vst_choice]['obeConfiguration']['manufacturerID']
+            obeStatus = vst_jval[vst_choice]['obeConfiguration']['obeStatus']
 
             cursor = conn.cursor()
             cursor.execute('''

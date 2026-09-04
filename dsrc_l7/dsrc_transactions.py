@@ -161,7 +161,8 @@ def dsrc_transaction(name):
 @dsrc_transaction("pista_transaction")
 @dsrc_transaction("cardme_transaction")
 async def cardme_transaction(rse_app:RseDsrcL7App, mand_applications=[1, 20, 29], accessCredentialsPresent=False, set_mmi=True):
-    _, last_vst_value = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    last_vst_value = init_rs_val[1]
     eid = await get_eid_in_vst_with_valid_contract_else_abort_transaction(rse_app, vst_value=last_vst_value)
 
     # Getting payment info!! (Core part)

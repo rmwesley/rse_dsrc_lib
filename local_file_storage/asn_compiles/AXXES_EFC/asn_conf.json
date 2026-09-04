@@ -1,0 +1,6 @@
+{
+	"asn_compile_filename": "AXXESv1_2.py",
+	"class": "EfcDsrcGeneric",
+	"t_apdu_container_name": "T_APDUs",
+	"attr_container_name": "EfcContainer"
+}
