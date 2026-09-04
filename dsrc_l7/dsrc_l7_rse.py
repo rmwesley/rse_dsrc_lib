@@ -204,7 +204,7 @@ def verify_obe_auth(last_vst_val, get_st_act_rs_val, rnd_rse_val, attr_container
             return True
             # raise Exception('[OBE AUTH] Invalid OBE Auth!!')
         else:
-            rse_dsrc_l7_logger.critical('[OBE AUTH] ERROR!!!')
+            rse_dsrc_l7_logger.critical('[OBE AUTH] ERROR: Fraudulent OBE with invalid Auth keys!!!')
             return False
 
 
