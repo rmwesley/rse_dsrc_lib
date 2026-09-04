@@ -2,11 +2,25 @@
 # It specifies the TGB beacon's BAC L7 protocol.
 # It also recapitulates the PERTEL BAC L7 specs!
 
+import datetime
 import logging
-from ..bac_l2 import bac_l2_host2beacon
 from enum import Enum
 
-bac_serial_wrapper_logger = logging.getLogger(__name__)
+from ..bac_l2 import bac_l2_host2beacon
+from ..globals import LOG_DIR
+
+pertel_bac_l7_logger = logging.getLogger(__name__)
+pertel_bac_l7_logger.setLevel(logging.INFO)
+
+# SETTING UP LOGGER FILE HANDLER
+startup_date = datetime.datetime.now()
+logs_date_prefix = startup_date.strftime('%y%m%d')
+transaction_logs_path = LOG_DIR / f'beacon_logs/{logs_date_prefix}_pertel_bac_l7.log'
+transaction_logs_path.parent.mkdir(parents=True, exist_ok=True)
+file_handler = logging.FileHandler(transaction_logs_path)
+file_formatter = logging.Formatter("%(asctime)s - %(levelname)-8s - %(threadName)s - %(message)s")
+file_handler.setFormatter(file_formatter)
+pertel_bac_l7_logger.addHandler(file_handler)
 
 class PertelBacL7Exception(Exception):
     pass
@@ -169,8 +183,8 @@ class PertelBacL7(bac_l2_host2beacon.BacHost):
         response_content = await self.send_command(message_content)
 
         if response_content[1] != 0:
-            bac_serial_wrapper_logger.critical(f'Error response when requesting for BST!! Could not initialize BST. Response message: 0x{response_content.hex().upper()}')
-            bac_serial_wrapper_logger.debug('BST INIT ERROR STACK TRACE', stack_info=True)
+            pertel_bac_l7_logger.critical(f'Error response when requesting for BST!! Could not initialize BST. Response message: 0x{response_content.hex().upper()}')
+            pertel_bac_l7_logger.debug('BST INIT ERROR STACK TRACE', stack_info=True)
         # Removing Command ID 0x03 and error code
         self.t_apdu_containing_vst = response_content[2:]
         return response_content
@@ -242,9 +256,9 @@ class PertelBacL7(bac_l2_host2beacon.BacHost):
         response_content = await self.send_command(message_content)
 
         if response_content[1] != 0x00:
-            bac_serial_wrapper_logger.error('BAC L2 error code present!!')
+            pertel_bac_l7_logger.error('BAC L2 error code present!!')
         if response_content[1] != 0x09:
-            bac_serial_wrapper_logger.warning('BAC L2 OBU Timeout (OK if on LLC: ACK CL-mode)')
+            pertel_bac_l7_logger.warning('BAC L2 OBU Timeout (OK if on LLC: ACK CL-mode)')
         else:
             # Command 0x06 had a successful OBE response or an OBE timeout!
             # Transaction is over!! Setting VST to None!
