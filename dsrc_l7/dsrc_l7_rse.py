@@ -224,12 +224,14 @@ class RseDsrcL7App():
     def __init__(self,
             pdu:int|None,
             beacon_name:str,
-            t_apdu_container:CHOICE
+            t_apdu_container:CHOICE,
+            attr_container:CHOICE,
         ) -> None:
         """pdu=None sets it to default 0x02"""
         self.frag_header                              = pdu_to_frag_header(pdu)
         self.bcm_config:dict                          = load_config(beacon_name)
         self.t_apdu_container:CHOICE                  = t_apdu_container
+        self.attr_container:CHOICE                    = attr_container
         self.beacon_name:str                          = beacon_name
         self.bac_l7_driver:tgbv_bac_l7.TgbvBacL7|ops1955_bac_l7.Ops1955BacL7 = get_rse_driver(beacon_name)
         self.rnd_rse_val                              = compute_rnd_rse_from_session_time()
@@ -550,7 +552,7 @@ class RseDsrcL7App():
 
         self.last_rs_t_apdu_val = self.t_apdu_container._val
         rse_dsrc_l7_logger.debug(f"Response T-APDU value: {self.last_rs_t_apdu_val}")
-        log_attrs_in_get_resp_in_hex_uper_format(self.last_rs_t_apdu_val)
+        log_attrs_in_get_resp_in_hex_uper_format(self.last_rs_t_apdu_val, self.attr_container)
 
         rse_dsrc_l7_logger.info(f"Response T-APDU in ASN:\n{self.t_apdu_container.to_asn1()}")
         # bcm_logger.debug(f"Response T-APDU decoded with JER:\n{TApdu_container.to_jer()}")
@@ -873,11 +875,13 @@ def build_rse_app(beacon_name:str, aid=20):
     # PDU cannot be 0 or 1
     pdu = 0x02
     if aid == 1:
-        t_apdu_container = efc_asn_compilation.EfcDsrcGeneric.EfcContainer
+        t_apdu_container = efc_asn_compilation.EfcDsrcGeneric.T_APDUs
+        attr_container = efc_asn_compilation.EfcDsrcGeneric.EfcContainer
     elif aid == 20:
         t_apdu_container = efc_asn_compilation.EfcCcc.CccTApdus
+        attr_container = efc_asn_compilation.EfcCcc.CccContainer
 
-    rse_app = RseDsrcL7App(pdu, beacon_name, t_apdu_container)
+    rse_app = RseDsrcL7App(pdu, beacon_name, t_apdu_container, attr_container)
     rse_dsrc_l7_logger.info("Initialized RSE DSRC L7 app!!")
     return rse_app
 
