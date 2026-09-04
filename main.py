@@ -41,8 +41,9 @@ class ColoredFormatterWrapper(logging.Formatter):
         return colored_formatting
 console_formatter = ColoredFormatterWrapper(logging.Formatter(f"%(levelname)-8s %(filename)22s:%(lineno)-4s - %(threadName)s: %(message)s"))
 console_handler.setFormatter(console_formatter)
+console_handler.setLevel(logging.INFO)
 root_logger.addHandler(console_handler)
-root_logger.setLevel(logging.WARNING)
+root_logger.propagate = True
 
 async def forced_cardme_transaction(efc_app:EfcApp, force_eid=1):
     await efc_app.execute_transaction("forced_cardme_transaction", force_eid)

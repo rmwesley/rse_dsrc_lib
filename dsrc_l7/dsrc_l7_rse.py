@@ -27,7 +27,7 @@ EFCv5 = AXXESv1_2
 efc_asn_compilation = AXXESv1_2
 
 rse_dsrc_l7_logger = logging.getLogger(__name__)
-rse_dsrc_l7_logger.setLevel(logging.INFO)
+rse_dsrc_l7_logger.setLevel(logging.DEBUG)
 rse_dsrc_l7_logger.propagate = True
 
 # File logger, so prevent propagation!!
