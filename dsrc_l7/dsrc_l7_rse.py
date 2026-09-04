@@ -27,7 +27,7 @@ EFCv5 = AXXESv1_2
 efc_asn_compilation = AXXESv1_2
 
 rse_dsrc_l7_logger = logging.getLogger(__name__)
-rse_dsrc_l7_logger.setLevel(logging.CRITICAL)
+rse_dsrc_l7_logger.setLevel(logging.INFO)
 rse_dsrc_l7_logger.propagate = True
 
 # File logger, so prevent propagation!!
@@ -69,7 +69,7 @@ def log_attribute_list_val_in_hex_uper_format(attribute_list, attr_container:CHO
         attr_uper:bytes = attr_container.to_uper()
 
         # Decoded attribute value from T-APDU!
-        t_apdu_uper_logger.info(f'attributeId ({attr_id}) val: 0x{attr_uper.hex().upper()}')
+        t_apdu_uper_logger.debug(f'attributeId ({attr_id}) val: 0x{attr_uper.hex().upper()}')
 
 def log_attrs_in_get_resp_in_hex_uper_format(decoded_t_apdu_val, attr_container:CHOICE):
     if 'actionResponse' == decoded_t_apdu_val[0]:
@@ -173,18 +173,18 @@ def verify_obe_auth(last_vst_val, get_st_act_rs_val, rnd_rse_val, attr_container
     eid = get_st_act_rs_val['eid']
 
     attributeList = get_stamped_rs['attributeList']
-    rse_dsrc_l7_logger.info(f'[OBE AUTH] attributeList value: {attributeList}')
+    rse_dsrc_l7_logger.debug(f'[OBE AUTH] attributeList value: {attributeList}')
 
     container_with_attribute_list = ('attrList', get_stamped_rs['attributeList'])
 
-    rse_dsrc_l7_logger.info(f"[OBE AUTH] EFC Container of Type/CHOICE 'attrList' value: {container_with_attribute_list}")
+    rse_dsrc_l7_logger.debug(f"[OBE AUTH] EFC Container of Type/CHOICE 'attrList' value: {container_with_attribute_list}")
     attr_container.set_val(container_with_attribute_list)
-    rse_dsrc_l7_logger.info(f"[OBE AUTH] EFC Container of Type/CHOICE 'attrList' in ASN: {attr_container.to_asn1()}")
+    rse_dsrc_l7_logger.debug(f"[OBE AUTH] EFC Container of Type/CHOICE 'attrList' in ASN: {attr_container.to_asn1()}")
 
     attribute_list_bytes:bytes = attr_container.to_uper()[1:]
 
     provided_authenticator = get_stamped_rs['authenticator']
-    rse_dsrc_l7_logger.info(f"[OBE AUTH] Authenticator provided by OBE (UPER hex): {provided_authenticator.hex().upper()}")
+    rse_dsrc_l7_logger.debug(f"[OBE AUTH] Authenticator provided by OBE (UPER hex): {provided_authenticator.hex().upper()}")
 
     rnd_rse_int = int.from_bytes(rnd_rse_val, 'big')
 
@@ -200,7 +200,7 @@ def verify_obe_auth(last_vst_val, get_st_act_rs_val, rnd_rse_val, attr_container
         authenticator = tc_dsrc_auth.compute_authenticator_with_device_contract_ref_and_auk_ref(pan_bytes, obu_contract_ref, attribute_list_bytes, rnd_rse_int, td_name, norm, 115)
 
         if provided_authenticator == authenticator:
-            rse_dsrc_l7_logger.info('[OBE AUTH] OK!!!')
+            rse_dsrc_l7_logger.info('[OBE AUTH] OK: OBE is authentic!')
             return True
             # raise Exception('[OBE AUTH] Invalid OBE Auth!!')
         else:
@@ -273,7 +273,7 @@ class RseDsrcL7App():
 
     async def transparent(self):
         await self.change_trx_mode(mode_name='Transparent')
-        rse_dsrc_l7_logger.info("L7: Set RSE mode to transparent!")
+        rse_dsrc_l7_logger.debug("L7: Set RSE mode to transparent!")
 
     async def shutdown_beacon(self):
         if self.bac_l7_driver is None:
@@ -323,16 +323,16 @@ class RseDsrcL7App():
 
         initialization_request_jval = self.t_apdu_container._to_jval()
         last_sent_t_apdu_containing_bst:bytes = self.t_apdu_container.to_uper()
-        # bcm_logger.info(f"T_APDU containing BST (UPER hex): {TApdu_container.to_uper().hex().upper()}")
+        # bcm_logger.debug(f"T_APDU containing BST (UPER hex): {TApdu_container.to_uper().hex().upper()}")
         t_apdu_uper_logger.debug(f'[TX] BST: 0x{last_sent_t_apdu_containing_bst.hex().upper()}')
 
         fragmented_t_apdu_with_bst = self.frag_header + last_sent_t_apdu_containing_bst
-        rse_dsrc_l7_logger.info(f"RSE is now emitting BST and awaiting VST from OBE...")
+        rse_dsrc_l7_logger.info(f"RSE will now start BST emission and await VST from OBE...")
 
         try:
             response = await self.try_to_start_bst_emission_and_await_vst(fragmented_t_apdu_with_bst)
         except UnclosedTransactionException:
-            rse_dsrc_l7_logger.info('Closing unclosed leftover transaction...')
+            rse_dsrc_l7_logger.warning('Closing unclosed leftover transaction...')
             await self.send_close_transaction_echo()
             await asyncio.sleep(0.1)
             # raise SystemExit("Unclosed transaction! Exiting...")
@@ -407,7 +407,7 @@ class RseDsrcL7App():
         rse_dsrc_l7_logger.debug("We now instantiate a T_APDU object from the UPER response!")
         self.t_apdu_container.from_uper(t_apdu_init_resp_datagram)
         rse_dsrc_l7_logger.debug(f"T_APDU containing VST value: {self.t_apdu_container._val}")
-        rse_dsrc_l7_logger.info(f"T_APDU containing VST in ASN:\n{self.t_apdu_container.to_asn1()}")
+        rse_dsrc_l7_logger.debug(f"T_APDU containing VST in ASN:\n{self.t_apdu_container.to_asn1()}")
 
         # bcm_logger.debug(f"T_APDU containing VST in JER:\n{TApdu_container.to_jer()}")
         last_response_t_apdu_json = self.t_apdu_container._to_jval()
@@ -428,7 +428,7 @@ class RseDsrcL7App():
         bst_value, vst_value = await self.initialize_transaction(mand_applications=mand_applications)
         try:
             result = await callback(bst_value, vst_value)
-            rse_dsrc_l7_logger.info('Transaction successful! Closing ...')
+            rse_dsrc_l7_logger.debug('Transaction successful! Closing ...')
             await self.send_close_transaction_echo()
             return result
         except RuntimeError:
@@ -437,11 +437,11 @@ class RseDsrcL7App():
 
     async def send_req_t_apdu_and_obtain_resp_t_apdu(self, asn1_request_t_apdu_value, close_transaction=False) -> dict:
         if close_transaction:
-            rse_dsrc_l7_logger.info(f"Closing Transaction!! Info: BAC L2 command for closing a transaction is 0x06.")
+            rse_dsrc_l7_logger.debug(f"Closing Transaction!! Info: BAC L2 command for closing a transaction is 0x06.")
 
         rse_dsrc_l7_logger.debug(f"Preparing request T-APDU to be sent...")
         self.t_apdu_container.set_val(asn1_request_t_apdu_value)
-        rse_dsrc_l7_logger.info(f"Request T-APDU value: {self.t_apdu_container._val}")
+        rse_dsrc_l7_logger.debug(f"Request T-APDU value: {self.t_apdu_container._val}")
 
         # Needed to store transaction data as JSON!
         request_t_apdu_jval = self.t_apdu_container._to_jval()
@@ -476,7 +476,7 @@ class RseDsrcL7App():
                 raise Exception(f'[BAC L2] Error code (0x{bac_l2_error_code:02X}) present in BAC L2 response!!')
         self.bac_l7_driver.last_t_apdu_response_datagram
         fragmented_t_apdu_with_response_bytes = self.bac_l7_driver.last_t_apdu_response_datagram
-        rse_dsrc_l7_logger.info(f"Fragmented T-APDU response obtained from beacon in hex (UPER hex): {fragmented_t_apdu_with_response_bytes.hex().upper()}")
+        rse_dsrc_l7_logger.debug(f"Fragmented T-APDU response obtained from beacon in hex (UPER hex): {fragmented_t_apdu_with_response_bytes.hex().upper()}")
 
         try:
             t_apdu_with_response_bytes = bytes(fragmented_t_apdu_with_response_bytes[1:])
@@ -489,7 +489,7 @@ class RseDsrcL7App():
 
         except UnclosedTransactionException:
             rse_dsrc_l7_logger.error("Error when decoding T-APDU response!!")
-            rse_dsrc_l7_logger.info("Unclosed Transaction Exception: We simply send an ECHO.request to close the transaction...")
+            rse_dsrc_l7_logger.debug("Unclosed Transaction Exception: We simply send an ECHO.request to close the transaction...")
 
             eid = asn1_request_t_apdu_value[1]['eid']
             await self.send_close_transaction_echo(eid=eid)
@@ -538,7 +538,7 @@ class RseDsrcL7App():
     def get_parameter_for_eid(self, eid):
         # Kapsch System Element: EID 0, no VST parameter
         if eid == 0:
-            rse_dsrc_l7_logger.info(f'Kapsch System Element has no Parameter in VST!!!')
+            rse_dsrc_l7_logger.debug(f'Kapsch System Element has no Parameter in VST!!!')
             return b''
         return self.get_parameter_bytes_from_eid_on_vst_value(eid=eid)
 
@@ -554,7 +554,7 @@ class RseDsrcL7App():
         rse_dsrc_l7_logger.debug(f"Response T-APDU value: {self.last_rs_t_apdu_val}")
         log_attrs_in_get_resp_in_hex_uper_format(self.last_rs_t_apdu_val, self.attr_container)
 
-        rse_dsrc_l7_logger.info(f"Response T-APDU in ASN:\n{self.t_apdu_container.to_asn1()}")
+        rse_dsrc_l7_logger.debug(f"Response T-APDU in ASN:\n{self.t_apdu_container.to_asn1()}")
         # bcm_logger.debug(f"Response T-APDU decoded with JER:\n{TApdu_container.to_jer()}")
         last_response_t_apdu_json = self.t_apdu_container._to_jval()
         # bcm_logger.debug(f"Response T-APDU in JSON: {last_response_t_apdu_json}")
@@ -563,7 +563,7 @@ class RseDsrcL7App():
         try:
             return_code = self.last_rs_t_apdu_val[1]["ret"]
             if return_code == 0:
-                rse_dsrc_l7_logger.info(f"Return code is present and is 0! (No errors)")
+                rse_dsrc_l7_logger.debug(f"Return code is present and is 0! (No errors)")
                 rse_dsrc_l7_logger.debug(f"ReturnStatus ASN1 decoding:\n{efc_asn_compilation.EfcDsrcGeneric.ReturnStatus.to_asn1()}")
             else:
                 rse_dsrc_l7_logger.error(f"Error code present! Return Code: {return_code}")
@@ -572,7 +572,7 @@ class RseDsrcL7App():
                 # if return_code == 1:
                 #     raise TApduResponseException(f"Return Status: {efc_asn_compilation.EfcDsrcGeneric.ReturnStatus.to_asn1()}")
         except KeyError:
-            rse_dsrc_l7_logger.info(f"No return code in T-APDU! (No errors)")
+            rse_dsrc_l7_logger.debug(f"No return code in T-APDU! (No errors)")
         return self.last_rs_t_apdu_val
 
     def decode_vst_parameter_with_eid_only(self, eid):
@@ -709,7 +709,7 @@ class RseDsrcL7App():
             accessCredentials = None
         if not actionParameter:
             actionParameter = ('setmmirq', 0)
-        rse_dsrc_l7_logger.info(f"Preparing an ACTION.request with ActionType ({actionParameter[0]})")
+        rse_dsrc_l7_logger.debug(f"Preparing an ACTION.request with ActionType ({actionParameter[0]})")
 
         # ACTION.request has a parameter, which needs to be inside a container
         efc_asn_compilation.EfcDsrcGeneric.EfcContainer.set_val(actionParameter)
@@ -737,7 +737,7 @@ class RseDsrcL7App():
         rse_dsrc_l7_logger.debug(f"T-APDU with ACTION.request value: {t_apdu_with_action_req_value}")
 
         self.t_apdu_container.set_val(t_apdu_with_action_req_value)
-        rse_dsrc_l7_logger.info(f"T-APDU with ACTION.request in ASN:\n{self.t_apdu_container.to_asn1()}")
+        rse_dsrc_l7_logger.debug(f"T-APDU with ACTION.request in ASN:\n{self.t_apdu_container.to_asn1()}")
         rse_dsrc_l7_logger.debug(f"ACTION.request with ActionType {actionType} and actionParameter of type {actionParameter[0]} being now sent...")
 
         response_t_apdu_value = await self.send_req_t_apdu_and_obtain_resp_t_apdu(t_apdu_with_action_req_value, close_transaction)
@@ -794,7 +794,7 @@ class RseDsrcL7App():
         efc_asn_compilation.EfcDsrcApplication.GetStampedRq.set_val(get_stamped_rq_value)
 
         rse_dsrc_l7_logger.debug(f"GetStampedRq in ASN: {efc_asn_compilation.EfcDsrcApplication.GetStampedRq.to_asn1()}")
-        # bcm_logger.info(f"GetStampedRs in JER:\n{efc_asn_compilation.EfcDsrcApplication.GetStampedRq.to_jer()}")
+        # bcm_logger.debug(f"GetStampedRs in JER:\n{efc_asn_compilation.EfcDsrcApplication.GetStampedRq.to_jer()}")
         return get_stamped_rq_value
 
     async def send_echo_action_request(self, eid=0, text='Hello, World!', close_transaction=False):
@@ -815,7 +815,7 @@ class RseDsrcL7App():
             'actionParameter': echo_rq_value
             }
         t_apdu_with_echo_action_req_value = ('actionRequest', echo_action_request_val)
-        rse_dsrc_l7_logger.info(f"ACTION.request of Type 15 (ECHO) being now sent...")
+        rse_dsrc_l7_logger.debug(f"ACTION.request of Type 15 (ECHO) being now sent...")
 
         response_t_apdu_json = await self.send_req_t_apdu_and_obtain_resp_t_apdu(t_apdu_with_echo_action_req_value, close_transaction=close_transaction)
         # response_t_apdu_json = send_action_request(mode=True, eid=eid, actionType=15, accessCredentialsPresent=False, actionParameter=echo_rq_value, close_transaction=close_transaction)
@@ -841,7 +841,7 @@ class RseDsrcL7App():
             }
 
         t_apdu_with_set_mmi_action_req_value = ('actionRequest', set_mmi_action_request_val)
-        rse_dsrc_l7_logger.info(f"ACTION.request of Type 10 (SET_MMI) being now sent...")
+        rse_dsrc_l7_logger.debug(f"ACTION.request of Type 10 (SET_MMI) being now sent...")
 
         t_apdu_with_action_response = await self.send_req_t_apdu_and_obtain_resp_t_apdu(t_apdu_with_set_mmi_action_req_value, close_transaction)
         return t_apdu_with_action_response
@@ -882,13 +882,13 @@ def build_rse_app(beacon_name:str, aid=20):
         attr_container = efc_asn_compilation.EfcCcc.CccContainer
 
     rse_app = RseDsrcL7App(pdu, beacon_name, t_apdu_container, attr_container)
-    rse_dsrc_l7_logger.info("Initialized RSE DSRC L7 app!!")
+    rse_dsrc_l7_logger.debug("Initialized RSE DSRC L7 app!!")
     return rse_app
 
 def build_and_init_rse_app(beacon_name:str, aid=20):
     rse_dsrc_l7_logger.debug("Instantiating/Initializing BeaconManager class...")
     rse_app = build_rse_app(beacon_name, aid)
-    rse_dsrc_l7_logger.info("Initialized RSE DSRC L7 app!!")
+    rse_dsrc_l7_logger.debug("Initialized RSE DSRC L7 app!!")
 
     # SETTING BEACON TO TRANSPARENT MODE!!
     asyncio.run(rse_app.transparent())
