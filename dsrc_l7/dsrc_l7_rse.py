@@ -487,9 +487,9 @@ class RseDsrcL7App():
             self.t_apdu_container.set_val(t_apdu_response_value)
             response_t_apdu_jval = self.t_apdu_container._to_jval()
 
-        except UnclosedTransactionException:
-            rse_dsrc_l7_logger.error("Error when decoding T-APDU response!!")
-            rse_dsrc_l7_logger.debug("Unclosed Transaction Exception: We simply send an ECHO.request to close the transaction...")
+        except UnclosedTransactionException as e:
+            rse_dsrc_l7_logger.error(repr(e))
+            rse_dsrc_l7_logger.debug("Sending ECHO.request to close the unclosed transaction...")
 
             eid = asn1_request_t_apdu_value[1]['eid']
             await self.send_close_transaction_echo(eid=eid)
