@@ -8,9 +8,9 @@ from ..toll_charging_security import tc_manage_toll_domains
 from axxes_asn_compiles.ASN.compiled_DSRC_instances import AXXESv1_2
 EFCv5 = AXXESv1_2
 
-from . import dsrc_transactions
 from .dsrc_l7_rse import RseDsrcL7App, build_and_init_rse_app, BstTimeout
 from .dsrc_l7_rse import UnclosedTransactionException
+from .dsrc_transactions import DSRC_TRANSACTION_REGISTRY, AbortedTransaction, tc_single_transaction, get_attributes_in_list
 
 dsrc_l7_transactions_logger = logging.getLogger(__name__)
 
@@ -21,13 +21,13 @@ class EfcApp():
         self.rse_app = rse_app
 
     async def execute_transaction(self, transaction_name:str, *args, **kwargs):
-        transaction_func = dsrc_transactions.DSRC_TRANSACTION_REGISTRY[transaction_name]
+        transaction_func = DSRC_TRANSACTION_REGISTRY[transaction_name]
         await transaction_func(self.rse_app, *args, **kwargs)
 
     async def td_default_transaction(self, set_mmi=True):
         current_td = tc_manage_toll_domains.get_current_toll_domain()
 
-        await dsrc_transactions.tc_single_transaction(self.rse_app, set_mmi=set_mmi, td_name=current_td)
+        await tc_single_transaction(self.rse_app, set_mmi=set_mmi, td_name=current_td)
 
 class EfcLoop():
     def __init__(self, rse_app:RseDsrcL7App, keep_looping=False, loop_set_mmi_bool=False) -> None:
@@ -47,7 +47,7 @@ class EfcLoop():
     async def td_default_transaction(self, set_mmi=True):
         current_td = tc_manage_toll_domains.get_current_toll_domain()
 
-        await dsrc_transactions.tc_single_transaction(self.rse_app, set_mmi=set_mmi, td_name=current_td)
+        await tc_single_transaction(self.rse_app, set_mmi=set_mmi, td_name=current_td)
 
     async def loop_transactions(self , beep_state=None):
         global keep_looping
@@ -65,19 +65,19 @@ class EfcLoop():
 
         while self.keep_looping:
             try:
-                await dsrc_transactions.get_attributes_in_list(self.rse_app, eid=4, attrIdList=[32], mand_applications=[1, 20], set_mmi=loop_set_mmi_bool)
+                await get_attributes_in_list(self.rse_app, eid=4, attrIdList=[32], mand_applications=[1, 20], set_mmi=loop_set_mmi_bool)
                 time.sleep(0.3)
 
-                await dsrc_transactions.get_attributes_in_list(self.rse_app, eid=2, attrIdList=[16, 17, 18, 19, 20, 22, 32], mand_applications=[1, 20], set_mmi=False)
+                await get_attributes_in_list(self.rse_app, eid=2, attrIdList=[16, 17, 18, 19, 20, 22, 32], mand_applications=[1, 20], set_mmi=False)
                 time.sleep(0.01)
-                await dsrc_transactions.get_attributes_in_list(self.rse_app, eid=2, attrIdList=[50, 51, 52], mand_applications=[1, 20], set_mmi=False)
-                await dsrc_transactions.get_attributes_in_list(self.rse_app, eid=2, attrIdList=[53, 99, 100, 101], mand_applications=[1, 20], set_mmi=False)
+                await get_attributes_in_list(self.rse_app, eid=2, attrIdList=[50, 51, 52], mand_applications=[1, 20], set_mmi=False)
+                await get_attributes_in_list(self.rse_app, eid=2, attrIdList=[53, 99, 100, 101], mand_applications=[1, 20], set_mmi=False)
                 time.sleep(0.3)
 
-                await dsrc_transactions.get_attributes_in_list(self.rse_app, eid=3, attrIdList=[16, 17, 18, 19, 20, 22, 32], mand_applications=[1, 20])
+                await get_attributes_in_list(self.rse_app, eid=3, attrIdList=[16, 17, 18, 19, 20, 22, 32], mand_applications=[1, 20])
                 time.sleep(0.01)
-                await dsrc_transactions.get_attributes_in_list(self.rse_app, eid=3, attrIdList=[50, 51, 52], mand_applications=[1, 20], set_mmi=False)
-                await dsrc_transactions.get_attributes_in_list(self.rse_app, eid=3, attrIdList=[53, 99, 100, 101], mand_applications=[1, 20], set_mmi=False)
+                await get_attributes_in_list(self.rse_app, eid=3, attrIdList=[50, 51, 52], mand_applications=[1, 20], set_mmi=False)
+                await get_attributes_in_list(self.rse_app, eid=3, attrIdList=[53, 99, 100, 101], mand_applications=[1, 20], set_mmi=False)
                 time.sleep(0.3)
 
                 time.sleep(3)
