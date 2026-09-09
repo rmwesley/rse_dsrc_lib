@@ -9,7 +9,7 @@ from axxes_asn_compiles.ASN.compiled_DSRC_instances import AXXESv1_2
 EFCv5 = AXXESv1_2
 
 from . import dsrc_transactions
-from .dsrc_l7_rse import RseDsrcL7App, build_and_init_rse_app, AbortedInitPhase
+from .dsrc_l7_rse import RseDsrcL7App, build_and_init_rse_app, BstTimeout
 from .dsrc_l7_rse import UnclosedTransactionException
 
 dsrc_l7_transactions_logger = logging.getLogger(__name__)
@@ -107,8 +107,9 @@ class EfcLoop():
                 try:
                     try:
                         await self.td_default_transaction(set_mmi=loop_set_mmi_bool)
-                    except AbortedInitPhase as exc:
+                    except BstTimeout as exc:
                         dsrc_l7_transactions_logger.warning('Timeout: No VST obtained!!')
+                        dsrc_l7_transactions_logger.error(repr(exc))
                 except AbortedTransaction as exc:
                     dsrc_l7_transactions_logger.error('Aborted transaction due to lack of a valid EFC-CM!!', exc_info=True)
 
@@ -139,10 +140,10 @@ class EfcLoop():
                     try:
                         try:
                             await self.td_default_transaction(set_mmi=loop_set_mmi_bool)
-                        except AbortedInitPhase as exc:
-                            print('Timeout: No VST obtained!!')
+                        except BstTimeout as exc:
+                            dsrc_l7_transactions_logger.warning('Timeout: No VST obtained!!')
                     except AbortedTransaction as exc:
-                        print(repr(exc))
+                        dsrc_l7_transactions_logger.error(repr(exc))
 
                     # Sleep between transactions
                     time.sleep(sleep_time)
