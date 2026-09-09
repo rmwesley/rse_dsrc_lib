@@ -14,9 +14,6 @@ from .dsrc_l7_rse import UnclosedTransactionException
 
 dsrc_l7_transactions_logger = logging.getLogger(__name__)
 
-class AbortedTransaction(Exception):
-    pass
-
 class EfcApp():
     def __init__(self, rse_app) -> None:
         if type(rse_app) is not RseDsrcL7App:
