@@ -1,9 +1,10 @@
-import importlib.util
 import json
 from typing import Any, ValuesView
 
 from pycrate_asn1rt.asnobj_construct import CHOICE
 from bidict import bidict
+
+from axxes_asn_compiles.ASN.compiled_DSRC_instances import AXXESv1_2
 
 from ..globals import BASE_DIR
 
@@ -140,19 +141,7 @@ def build_serializer(compilation_name: str):
     compile_py_path = compile_dir / asn_conf["asn_compile_filename"]
 
     # Load generated ASN.1 Python module.
-    module_name = compile_py_path.stem
-    spec = importlib.util.spec_from_file_location(
-        module_name,
-        compile_py_path,
-    )
-
-    if spec is None or spec.loader is None:
-        raise ImportError(
-            f"Could not load ASN.1 compilation from {compile_py_path}"
-        )
-
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = AXXESv1_2
 
     # Get the ASN.1 class containing the CHOICE definitions.
     asn_class = getattr(module, asn_conf["class"])
