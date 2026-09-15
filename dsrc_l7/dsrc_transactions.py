@@ -30,7 +30,7 @@ async def get_eid_in_vst_with_valid_contract_else_abort_transaction(rse_app:RseD
         dsrc_l7_transactions_logger.info(f'Aborting transaction due to no valid EFC-CM in VST: {vst_value}')
         await rse_app.send_close_transaction_echo()
         await asyncio.sleep(SLEEP_AFTER_ABORTING_TRANSACTION)
-        raise AbortedTransaction('No valid EFC-CM!!')
+        raise AbortedTransaction(f'No valid EFC-CM!! Details:\n  {repr(exc)}')
 
 async def forced_cardme_transaction(rse_app:RseDsrcL7App, force_eid=None, mand_applications=[1, 20, 29], accessCredentialsPresent=False, set_mmi=True):
     _, last_vst_value = await rse_app.initialize_transaction(mand_applications=mand_applications)
