@@ -183,6 +183,23 @@ async def cardme_transaction(rse_app:RseDsrcL7App, mand_applications=[1, 20, 29]
     # rse_app.send_get_request(eid, False, attrIdList=[24, 25, 26])
     await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[24]) # Get equOBUId
 
+    # Getting OBE info set by TC...
+    await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[26]) # Get EquipmentStatus
+
+    # Getting Receipt Data info set by TC...
+    # await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[5]) # Get ReceiptServicePart
+    # await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[6]) # Get SessionClass
+    # await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[7]) # Get ReceiptServiceSerialNumber
+    # await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[36]) # Get ReceiptFinancialPart
+    # await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[9]) # Get ReceiptContract
+    # await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[10]) # Get ReceiptOBUId
+    # await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[11]) # Get ReceiptICC-Id
+    await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[12]) # Get ReceiptText
+    # await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[13]) # Get ReceiptAuthenticator
+    # await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[14]) # Get ReceiptDistance
+    await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[33, 34]) # Get ReceiptData
+
+
     # Getting driver info...
     # rse_app.send_get_request(eid, False, attrIdList=[27, 47])
 
