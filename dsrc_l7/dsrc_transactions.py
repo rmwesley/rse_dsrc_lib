@@ -23,6 +23,8 @@ with (package_root_dir / 'settings/td_transaction_config.json' ).open() as json_
     td_transaction_config = json.load(json_file)
 
 async def get_eid_in_vst_with_valid_contract_else_abort_transaction(rse_app:RseDsrcL7App, vst_value: dict):
+    if type(vst_value) is not dict:
+        raise ValueError(f"vst_value should be of type dict, got: {type(vst_value)}")
     try:
         td_name = tc_manage_toll_domains.get_current_toll_domain()
         return tc_dsrc_contracts.get_eid_in_vst_with_valid_contract_in_td(vst_value=vst_value, td_name=td_name)
@@ -33,7 +35,8 @@ async def get_eid_in_vst_with_valid_contract_else_abort_transaction(rse_app:RseD
         raise AbortedTransaction(f'No valid EFC-CM!! Details:\n  {repr(exc)}')
 
 async def forced_cardme_transaction(rse_app:RseDsrcL7App, force_eid=None, mand_applications=[1, 20, 29], accessCredentialsPresent=False, set_mmi=True):
-    _, last_vst_value = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    last_vst_value = init_rs_val[1]
     if not force_eid:
         raise ValueError('Forced EID must be set!')
     eid = force_eid
@@ -66,7 +69,8 @@ async def forced_cardme_transaction(rse_app:RseDsrcL7App, force_eid=None, mand_a
         await rse_app.send_close_transaction_echo(eid=eid)
 
 async def test_transaction(rse_app:RseDsrcL7App, force_eid=1, mand_applications=[1, 20, 29], accessCredentialsPresent=False, set_mmi=True):
-    _, last_vst_value = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    last_vst_value = init_rs_val[1]
     if force_eid is not None:
         eid = force_eid
 
@@ -94,7 +98,8 @@ async def test_transaction(rse_app:RseDsrcL7App, force_eid=1, mand_applications=
 
 async def get_attributes_in_list(rse_app:RseDsrcL7App, eid, attrIdList=[32], mand_applications=[1, 20, 29], accessCredentialsPresent=False, set_mmi=False):
     # Initialize transaction
-    _, last_vst_value = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    last_vst_value = init_rs_val[1]
 
     # Send GET.requests
     obtained_attrs = set()
@@ -140,7 +145,7 @@ async def tc_single_transaction(rse_app:RseDsrcL7App, set_mmi=True, td_name='TIS
     accessCredentialsPresent = tc_manage_toll_domains.td_is_en15509_level_1()
 
     transaction_func = DSRC_TRANSACTION_REGISTRY[transaction_func_name]
-    await transaction_func(rse_app, default_mand_applications, accessCredentialsPresent, set_mmi)
+    return await transaction_func(rse_app, default_mand_applications, accessCredentialsPresent, set_mmi)
 
 class TransactionFunc(Protocol):
     async def __call__(self,
@@ -217,7 +222,8 @@ async def tis_vl_transaction(rse_app:RseDsrcL7App, mand_applications=[1, 20, 29]
     CIP: Commission Interautoroutes Péage
     VL: Véhicule Léger
     """
-    _, last_vst_value = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    last_vst_value = init_rs_val[1]
     eid = await get_eid_in_vst_with_valid_contract_else_abort_transaction(rse_app, vst_value=last_vst_value)
 
     await rse_app.presentation_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[32])
@@ -251,7 +257,8 @@ async def test_ccc_2009_transaction(rse_app:RseDsrcL7App, mand_applications=[1, 
     # Compiled CCC 2015 specs
     efc_asn_compilation = CCCv1
 
-    _, last_vst_value = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    last_vst_value = init_rs_val[1]
     eid = await get_eid_in_vst_with_valid_contract_else_abort_transaction(rse_app, vst_value=last_vst_value)
 
     await rse_app.presentation_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[32])
@@ -286,7 +293,8 @@ async def test_ccc_2009_transaction_old(rse_app:RseDsrcL7App, mand_applications=
     # Compiled CCC 2015 specs
     efc_asn_compilation = CCCv1
 
-    _, last_vst_value = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    last_vst_value = init_rs_val[1]
     eid = await get_eid_in_vst_with_valid_contract_else_abort_transaction(rse_app, vst_value=last_vst_value)
 
     await rse_app.presentation_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[32])
@@ -321,7 +329,8 @@ async def ccc_2015_status_history_transaction(rse_app:RseDsrcL7App, mand_applica
     # Compiled CCC 2015 specs
     efc_asn_compilation = EFCv5
 
-    _, last_vst_value = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    last_vst_value = init_rs_val[1]
     eid = await get_eid_in_vst_with_valid_contract_else_abort_transaction(rse_app, vst_value=last_vst_value)
 
     await rse_app.presentation_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[32])
@@ -350,7 +359,8 @@ async def test_ccc_2015_transaction(rse_app:RseDsrcL7App, mand_applications=[1, 
     # Compiled CCC 2015 specs
     efc_asn_compilation = EFCv5
 
-    _, last_vst_value = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    last_vst_value = init_rs_val[1]
     eid = await get_eid_in_vst_with_valid_contract_else_abort_transaction(rse_app, vst_value=last_vst_value)
 
     await rse_app.presentation_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[32])
@@ -388,7 +398,8 @@ async def test_ccc_2015_transaction(rse_app:RseDsrcL7App, mand_applications=[1, 
 
 @dsrc_transaction("ccc_2023_transaction")
 async def ccc_2023_transaction(rse_app:RseDsrcL7App, mand_applications=[1, 20, 29], accessCredentialsPresent=True, set_mmi=True):
-    _, last_vst_value = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    last_vst_value = init_rs_val[1]
 
     eid = await get_eid_in_vst_with_valid_contract_else_abort_transaction(rse_app, vst_value=last_vst_value)
 
@@ -415,7 +426,8 @@ async def ccc_2023_transaction(rse_app:RseDsrcL7App, mand_applications=[1, 20, 2
 
 @dsrc_transaction("ccc_2024_transaction")
 async def ccc_2024_transaction(rse_app:RseDsrcL7App, mand_applications=[1, 20, 29], accessCredentialsPresent=True, set_mmi=True):
-    _, last_vst_value = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    last_vst_value = init_rs_val[1]
 
     eid = await get_eid_in_vst_with_valid_contract_else_abort_transaction(rse_app, vst_value=last_vst_value)
 
@@ -443,7 +455,8 @@ async def ccc_2024_transaction(rse_app:RseDsrcL7App, mand_applications=[1, 20, 2
 
 @dsrc_transaction("kapsch_system_element_transaction")
 async def kapsch_system_element_transaction(rse_app:RseDsrcL7App, mand_applications=[0], accessCredentialsPresent=True, set_mmi=True):
-    _, last_vst_value = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
+    last_vst_value = init_rs_val[1]
     eid=0
 
     await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[1, 2, 3])

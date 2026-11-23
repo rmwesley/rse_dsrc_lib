@@ -34,5 +34,5 @@ def get_eid_in_vst_with_valid_contract_in_td(vst_value: dict, td_name: str) -> i
 def get_eid_in_vst_with_valid_contract_in_current_td(vst_value: dict) -> int:
     """Get EID in VST with a valid EFC-CM for the current Toll Domain."""
     # Remember to set the current_toll_domain_name global variable in the tc_td_security_operations module!!!
-    current_td = tc_manage_toll_domains.get_current_toll_domain(vst_value)
+    current_td = tc_manage_toll_domains.get_current_toll_domain()
     return get_eid_in_vst_with_valid_contract_in_td(vst_value, current_td)
