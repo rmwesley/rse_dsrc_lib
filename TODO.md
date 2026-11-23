@@ -10,6 +10,8 @@ Priorities:
 
 Not reviewed: `bac_l7/gea_bcm_dll_wrapper.py`, `fronts/`, `snippets/`, `check_derived_keys.py`.
 
+Library refactor and new features: see [Library roadmap](#library-roadmap) at the end of this file.
+
 ---
 
 ## P1: crashes, hangs, data loss
@@ -235,3 +237,41 @@ Not reviewed: `bac_l7/gea_bcm_dll_wrapper.py`, `fronts/`, `snippets/`, `check_de
    thread (`asyncio.to_thread`).
 3. **Master-key shape**: pick one shape (`{ref: hex}` or `{ref: {mk_hex_value, kcv_hex}}`) and convert to it in a
    single place.
+
+---
+
+## Library roadmap
+
+`rse_dsrc_app` becomes `rse_dsrc_lib`, a library. Apps live next to it: `rse_beacon_proxy_api`, `rse_beacon_proxy_web`,
+`rse_dsrc_test_gui`, `rse_deployment`.
+
+### Split
+- [ ] Move `fastapi_apps/`, `routers/` and `services/db/` to `rse_beacon_proxy_api`.
+- [ ] Move `fronts/web/` to `rse_beacon_proxy_web` and `fronts/gui/` to `rse_dsrc_test_gui`.
+- [ ] Remove `fastapi`, `pymongo`, `pyshp` and `Shapely` from the library dependencies. They belong to the apps.
+- [ ] Add a `pyproject.toml`.
+
+### Config out of the library (requirement 5)
+- [ ] Remove the import-time reads: `settings/td_transaction_config.json`, `settings/rse_drivers/*.json`,
+      `default_td.txt` and `beacon_name.txt`. Pass these values to the constructors (`RseDsrcL7App(config=...)`).
+- [ ] Remove the import-time log file handlers. A library only calls `logging.getLogger(__name__)`; the app
+      configures the handlers and the levels.
+- [ ] Do the same in `obu_dsrc_security`: the TD security config and the master-key path become arguments.
+
+### Shared transaction service (used by both the API and the GUI)
+- [ ] `TransactionRunner`: runs one transaction by TD name, or with explicit settings (type, attributeIds,
+      security level, AIDs, SET_MMI). It returns a result object, not only log lines.
+- [ ] `Campaign`: loops on a TD list, can be stopped, and emits one event per transaction. It writes the
+      per-loop CSV (identifiers only).
+
+### Features
+- [ ] Decode `VST.obeConfiguration.obeStatus` into a summary: the raw value in hex plus `battery_low: bool`.
+      Log it at INFO for every VST, and at WARNING when the battery is low. Store it in sqlite.
+      `check` the bit for each edition:
+      ISO 14906:2011 = bit 5 of octet 1, `xxxB xxxx` → mask `0x1000` on the INTEGER;
+      ISO 14906:2022 ASN = bit 6, `xxBx xxxx` → mask `0x2000`.
+      See `C:\norms\_knowledge\02_efc_aid1.md` "Version traps". Make the mask configurable for each OBU model.
+- [ ] If the battery is low, optionally close with SET_MMI "contact operator" (ISO 14906 §6.2.3).
+- [ ] CARDME receipt phase: SET ReceiptData (attributes 33/34), after fixing `send_set_request` (P1).
+- [ ] National profiles (TIS, VIA-T, ...): no norm notes exist yet in `C:\norms`. Run `doc-crystallize` on them
+      before coding TD-specific behavior.
