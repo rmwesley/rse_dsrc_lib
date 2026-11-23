@@ -8,7 +8,8 @@
     },
     "TIS_VL": {
       "td_name": "TIS_VL",
-      "default_transaction_type": "cardme_transaction",
+      "default_transaction_type": "tis_vl_transaction",
+      "security_profile": "TIS_decimal_level_0",
       "mandApplications": [1]
     },
     "TIS_INCONNU": {

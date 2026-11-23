@@ -62,7 +62,7 @@ async def default_toll_domain_transaction_loop(efc_loop:EfcLoop, extra_td_list:l
 
 # Main execution
 if __name__ == "__main__":
-    efc_app = build_efc_app("TGBV", aid=20)
+    efc_app = build_efc_app("TGBV", aid=1)
     # efc_app.rse_app.SKIP_CONTRACT_DSRC_AUTH = True
 
     # efc_loop = build_efc_loop_app("TGBV", aid=20)
