@@ -1,0 +1,95 @@
+# Concept: toll domains, transactions and campaigns
+
+Target design of the library's transaction layer. The code does not follow it yet; the steps at the end get there.
+Apps (`rse_beacon_proxy`, the test GUI) are written against this design already.
+
+## What is wrong today
+- **One global "current TD"** (`tc_manage_toll_domains.set_toll_domain`). Every transaction function, the key
+  lookup and the persistence read it, so the TD of a transaction is whatever ran last.
+- **The default TD comes from `settings/default_td.txt`, read at import.** A GPS update writes the file and never
+  reaches the running app.
+- **`EfcLoop` has three loop methods** (`loop_transactions`, `loop_transactions_on_toll_domains`,
+  `loop_transactions_with_default_td_and_extra_tds`). Each mixes three things: which TD comes next, how to loop,
+  and how to stop. Their stop flags are local variables, and the "default + extras" loop loses the default TD.
+- **Transactions do not always close**: an exception partway leaves the OBE session open.
+
+## The design: four separate pieces
+
+| Piece | Answers | Shape |
+|---|---|---|
+| `TollDomainProfile` | what a TD is | frozen dataclass, loaded from config once, validated at start |
+| `TransactionRunner` | how one transaction runs | `await runner.run(profile, set_mmi=...) -> TransactionResult` |
+| `TdSchedule` | which TD comes next | `schedule.next_td() -> str`, pure, no I/O except a `TollDomainSource` |
+| `Campaign` | how to loop and stop | runner + schedule + pause + `asyncio.Event` to stop |
+
+### TollDomainProfile
+```python
+@dataclass(frozen=True)
+class TollDomainProfile:
+    name: str                       # "TIS", "TIS_VL", "VIA-T2", "EasyGo", ...
+    transaction: str                # registered transaction name, e.g. "cardme", "tis_vl", "pista"
+    security_norm: str              # "EN15509" | "TIS_decimal"
+    security_level: int             # 0 | 1
+    mand_applications: tuple[int, ...]
+    keys_by_efc_cm_only: bool = False   # today: try_looking_up_master_keys_for_other_obes_with_same_efc_cm
+```
+`load_profiles(config: dict) -> dict[str, TollDomainProfile]` replaces `td_transaction_config.json` reads at
+import. An unknown transaction or security norm fails at start, not mid-campaign.
+
+### TransactionRunner and TransactionContext
+```python
+runner = TransactionRunner(beacon=rse_app, keys=key_store, transactions=REGISTRY)
+result = await runner.run(profiles["TIS"], set_mmi=True)
+```
+- `KeyStore` is injected (protocol: `master_keys(profile, efc_cm, manufacturer_id, equipment_class)`); it wraps
+  `obu_dsrc_security` with the master-key path given as an argument.
+- `async with beacon.transaction(profile) as ctx:` sends BST (AIDs from the profile), reads the VST, and **always**
+  closes (ECHO / release) and writes the transaction file on exit, also on exceptions and cancellation.
+- Transaction functions get `ctx` (profile, keys, VST, EID), never a module global:
+  `async def cardme(ctx: TransactionContext, set_mmi: bool) -> None`.
+- `TransactionResult`: uuid, td, transaction, outcome (`ok`, `no_obe` for a BST timeout, `aborted`, `error`), VST
+  summary (EFC-CM, manufacturer/class, obeStatus, battery_low), error text, and `td_decision` (who chose the TD).
+
+### TdSchedule and TollDomainSource
+The TD is chosen **before** the BST: the BST's AIDs and the keys depend on it. A schedule is asked once per
+transaction.
+```python
+class TollDomainSource(Protocol):          # anything that knows the TD now (GPS, operator, test plan)
+    def current_td(self) -> str: ...
+
+class TdSchedule(Protocol):
+    def next_td(self) -> str: ...
+
+FixedTd("TIS")                              # one TD
+Cycle(["TIS", "DE", "CH", "BE"])            # round robin (today: loop_transactions_on_toll_domains)
+FromSource(source)                          # ask a TollDomainSource each time (geolocated TD)
+Interleave(FromSource(source), Cycle(["TIS"]), every=3)   # today's "default + extra TDs", without its bug
+```
+The library ships the protocol and `FixedTd`; no GPS, HTTP or shapefile code. The geolocated source lives in
+`rse_beacon_proxy`: `beacon_proxy.handover.ProxyTdSource` (standard library only, works in 32-bit Python) reads
+the TD the Beacon Proxy client decided from its zones and position.
+
+### Campaign
+```python
+stop = asyncio.Event()
+campaign = Campaign(runner, FromSource(ProxyTdSource(fallback_td="TIS")), profiles, pause_s=3.0, set_mmi=False)
+async for result in campaign.run(stop):     # one TransactionResult per transaction
+    log_result(result)
+```
+- Stops between transactions when `stop` is set; cancellation is safe because the runner always closes.
+- A TD the schedule returns that has no profile gives an `error` result and the campaign goes on.
+- It writes the per-loop CSV (identifiers only), as in the roadmap.
+
+## What goes away
+`tc_default_td_value_handler.py`, `settings/default_td.txt`, `set_toll_domain` / `reset_toll_domain` /
+`update_default_toll_domain` and their globals, `EfcLoop` and its three loops, `fastapi_apps/rse_gps_sync_app.py`,
+and `toll_domain_gis_zones/` (ported to `rse_beacon_proxy` as `beacon_proxy.zones`).
+
+## Steps (one commit each, tests green before each)
+- [ ] `TollDomainProfile` + `load_profiles`, with tests on the current `td_transaction_config.json`.
+- [ ] `KeyStore` protocol + an `obu_dsrc_security` implementation taking the master-key path as an argument.
+- [ ] `beacon.transaction(profile)` async context manager and `TransactionContext` (fixes the P1 cleanup bugs).
+- [ ] Port `cardme_transaction` and `tis_vl_transaction` to `(ctx, set_mmi)`; then the CCC and PISTA ones.
+- [ ] `TransactionRunner` + `TransactionResult`.
+- [ ] `TollDomainSource`, `TdSchedule` (`FixedTd`, `Cycle`, `FromSource`, `Interleave`) and `Campaign`.
+- [ ] `main.py` and the apps use `Campaign`; delete what "What goes away" lists.
