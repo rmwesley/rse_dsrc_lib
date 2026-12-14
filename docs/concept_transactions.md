@@ -95,11 +95,11 @@ and `toll_domain_gis_zones/` (ported to `rse_beacon_proxy` as `beacon_proxy.zone
 - [x] `obu_dsrc_security` reads the master keys from a path given as an argument, not at import. Importing
   `dsrc_l7` still loads the default keys, until `tc_manage_toll_domains` goes away (last step).
 - [x] `rse_app.transaction(profile)` async context manager and `TransactionContext`; check it on a beacon with
-  `tools/check_transaction_close.py`. `tc_single_transaction` has the same guard until every function is ported.
+  `tools/check_transaction_close.py`.
 - [x] Port `cardme_transaction` (also PISTA) and `tis_vl_transaction` to `(ctx, set_mmi)`, with `@ctx_transaction`.
 - [x] Port the CCC ones.
 - [x] Port `kapsch_system_element_transaction` (AID 0, EID 0, no contract, used by no TD yet).
-- [ ] Delete `@dsrc_transaction` and the old path in `tc_single_transaction`.
+- [x] Delete `@dsrc_transaction` and the old path in `tc_single_transaction`.
 - [x] `TransactionRunner` + `TransactionResult`; check the outcomes without a beacon with
   `tools/check_transaction_runner.py`, and on a beacon with `tools/run_transactions.py`.
 - [x] `TollDomainSource` and `TdSchedule` (`dsrc_l7/td_schedules.py`); check them with `tools/check_td_schedules.py`.

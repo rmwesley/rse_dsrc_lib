@@ -129,18 +129,7 @@ async def get_all_attributes(eid, mand_applications=[1, 20, 29], accessCredentia
 async def tc_single_transaction(rse_app:RseDsrcL7App, set_mmi=False, td_name='TIS'):
     tc_manage_toll_domains.set_toll_domain(td_name)
 
-    profile = TD_PROFILES[td_name]
-    if profile.transaction in CTX_TRANSACTION_REGISTRY:
-        return await run_ctx_transaction(rse_app, profile, set_mmi)
-
-    accessCredentialsPresent = profile.security_level == 1
-
-    transaction_func = DSRC_TRANSACTION_REGISTRY[profile.transaction]
-    try:
-        return await transaction_func(rse_app, profile.mand_applications, accessCredentialsPresent, set_mmi)
-    finally:
-        # The functions not ported to rse_app.transaction() yet only close when nothing fails
-        await rse_app.close_if_open()
+    return await run_ctx_transaction(rse_app, TD_PROFILES[td_name], set_mmi)
 
 async def run_ctx_transaction(rse_app:RseDsrcL7App, profile:TollDomainProfile, set_mmi:bool):
     try:
@@ -159,23 +148,6 @@ CTX_TRANSACTION_REGISTRY:dict[str, CtxTransactionFunc] = {}
 def ctx_transaction(name):
     def decorator(func):
         CTX_TRANSACTION_REGISTRY[name] = func
-        return func
-    return decorator
-
-# Not ported to ctx_transaction yet: these functions open the transaction by themselves
-class TransactionFunc(Protocol):
-    async def __call__(self,
-        rse_app:RseDsrcL7App,
-        mand_applications:list=[1, 20, 29],
-        accessCredentialsPresent:bool=False,
-        set_mmi:bool=False
-    ):
-        ...
-
-DSRC_TRANSACTION_REGISTRY:dict[str, TransactionFunc] = {}
-def dsrc_transaction(name):
-    def decorator(func):
-        DSRC_TRANSACTION_REGISTRY[name] = func
         return func
     return decorator
 
@@ -486,99 +458,8 @@ async def kapsch_system_element_transaction(ctx:TransactionContext, set_mmi:bool
     else:
         await rse_app.send_close_transaction_echo(eid=eid)
 
-# Keep below the last transaction function: the registries must be complete to validate the config
-TD_PROFILES = load_profiles(td_transaction_config, {*DSRC_TRANSACTION_REGISTRY, *CTX_TRANSACTION_REGISTRY})
-
-def resolve_transaction_profile(toll_domain: str, script_name: str = 'default', runtime_config: dict | None = None, compiled_spec_name: str | None = None) -> dict:
-    runtime_config = runtime_config or {}
-    td_conf = td_transaction_config['td_conf_by_td_name'].get(toll_domain, {})
-    transaction_type = td_conf.get('default_transaction_type', 'CARDME')
-    security_profile = td_conf.get('security_profile', '')
-    mand_applications = td_conf.get('mandApplications', [1])
-
-    preferred_script = (script_name or 'default').strip().lower()
-    script_aliases = {
-        'default': 'cardme_transaction',
-        'cardme': 'cardme_transaction',
-        'tis_vl': 'tis_vl_transaction',
-        'ccc2009': 'test_ccc_2009_transaction',
-        'ccc2015': 'test_ccc_2015_transaction',
-        'ccc2023': 'ccc_2023_transaction',
-        'ccc2024': 'ccc_2024_transaction',
-        'test': 'test_transaction',
-    }
-
-    transaction_type_to_handler = {
-        'CARDME': 'cardme_transaction',
-        'TIS_CIP_CARDME': 'tis_vl_transaction',
-        'PISTA': 'cardme_transaction',
-        'CCC2009': 'test_ccc_2009_transaction',
-        'CCC2015': 'test_ccc_2015_transaction',
-        'CCC2019': 'ccc_2023_transaction',
-        'CCC2023': 'ccc_2023_transaction',
-        'CCC2024': 'ccc_2024_transaction',
-    }
-
-    handler_name = script_aliases.get(preferred_script)
-    if handler_name is None:
-        handler_name = transaction_type_to_handler.get(transaction_type, 'cardme_transaction')
-
-    access_credentials_present = runtime_config.get('accessCredentialsPresent')
-    if access_credentials_present is None:
-        access_credentials_present = 'EN15509_level_1' in security_profile
-
-    return {
-        'resolved_toll_domain': toll_domain,
-        'selected_script': script_name or 'default',
-        'transaction_type': transaction_type,
-        'handler_name': handler_name,
-        'mand_applications': mand_applications,
-        'accessCredentialsPresent': access_credentials_present,
-        'set_mmi': runtime_config.get('set_mmi', False),
-        'security_profile': security_profile,
-        'compiled_spec_name': compiled_spec_name,
-    }
-
-async def execute_resolved_transaction_profile(
-    rse_app:RseDsrcL7App,
-    toll_domain: str,
-    script_name: str = "default",
-    runtime_config: dict | None = None,
-    compiled_spec_name: str | None = None,
-):
-    runtime_config = runtime_config or {}
-
-    profile = resolve_transaction_profile(
-        toll_domain=toll_domain,
-        script_name=script_name,
-        runtime_config=runtime_config,
-        compiled_spec_name=compiled_spec_name,
-    )
-
-    handler_name = profile["handler_name"]
-
-    try:
-        handler = DSRC_TRANSACTION_REGISTRY[handler_name]
-    except KeyError:
-        raise ValueError(
-            f"Unsupported transaction handler '{handler_name}'"
-        )
-
-    result = await handler(
-        rse_app,
-        mand_applications=profile["mand_applications"],
-        accessCredentialsPresent=profile["accessCredentialsPresent"],
-        set_mmi=profile["set_mmi"],
-    )
-
-    return {
-        "completed": True,
-        "handler": handler_name,
-        "transaction_type": profile["transaction_type"],
-        "toll_domain": profile["resolved_toll_domain"],
-        "compiled_spec_name": compiled_spec_name,
-        "result": result,
-    }
+# Keep below the last transaction function: the registry must be complete to validate the config
+TD_PROFILES = load_profiles(td_transaction_config, CTX_TRANSACTION_REGISTRY)
 
 def activate_compiled_spec(compiled_module):
     efc_asn_compilation = compiled_module

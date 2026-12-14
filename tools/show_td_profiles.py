@@ -19,7 +19,7 @@ def main():
     parser.add_argument('config', type=pathlib.Path)
     args = parser.parse_args()
 
-    transactions = re.findall(r'^@(?:dsrc|ctx)_transaction\("(\w+)"\)', TRANSACTIONS_SOURCE.read_text('utf-8'), re.MULTILINE)
+    transactions = re.findall(r'^@ctx_transaction\("(\w+)"\)', TRANSACTIONS_SOURCE.read_text('utf-8'), re.MULTILINE)
     config = json.loads(args.config.read_text('utf-8'))
     for profile in load_profiles(config, transactions).values():
         print(profile)

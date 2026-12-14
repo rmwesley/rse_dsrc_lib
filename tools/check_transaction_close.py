@@ -9,9 +9,8 @@ import argparse
 import asyncio
 import json
 import sys
-from dataclasses import replace
 
-from ..dsrc_l7.dsrc_transactions import DSRC_TRANSACTION_REGISTRY, TD_PROFILES, tc_single_transaction
+from ..dsrc_l7.dsrc_transactions import TD_PROFILES, tc_single_transaction
 from ..dsrc_l7.efc_application import build_efc_app
 from ..dsrc_transactions.disk_transaction_persistence import transactions_stg_path
 from ..toll_charging_security.key_store import DictKeyStore
@@ -87,22 +86,8 @@ async def cancelled(rse_app, profile):
     await task
 
 
-async def old_function_fails(rse_app, profile):
-    """A transaction function that opens by itself and fails, run by tc_single_transaction."""
-    async def failing(rse_app, mand_applications, accessCredentialsPresent, set_mmi):
-        await unprotected(rse_app, profile)
-
-    DSRC_TRANSACTION_REGISTRY['failing'] = failing
-    TD_PROFILES[profile.key] = replace(profile, transaction='failing')
-    try:
-        await tc_single_transaction(rse_app, set_mmi=False, td_name=profile.key)
-    finally:
-        TD_PROFILES[profile.key] = profile
-        del DSRC_TRANSACTION_REGISTRY['failing']
-
-
 async def no_known_contract(rse_app, profile):
-    """The loops only catch AbortedTransaction, so tc_single_transaction must raise that one."""
+    """tc_single_transaction turns the error about the contract into AbortedTransaction."""
     keys = rse_app.keys
     rse_app.keys = DictKeyStore({profile.key: {}})
     try:
@@ -119,7 +104,6 @@ CASES = [
     (error_inside, 'ForcedError', False, 2),
     (obe_check_raises, 'ForcedError', False, 2),
     (cancelled, 'CancelledError', False, 1),
-    (old_function_fails, 'ForcedError', False, 1),
     (no_known_contract, 'AbortedTransaction', False, 1),
 ]
 

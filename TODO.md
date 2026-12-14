@@ -51,9 +51,6 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
   message anyway. [bac_l2_host2beacon.py:188-189](bac_l2/bac_l2_host2beacon.py#L188-L189)
 
 ### Transaction flow and persistence
-- [ ] **Transactions started with `EfcApp.execute_transaction` are not closed on an exception.** The next
-  transaction closes them. Port it to `rse_app.transaction(profile)`.
-  [efc_application.py:16](dsrc_l7/efc_application.py#L16)
 - [ ] **The transaction right after a BST timeout also times out** (seen on the TGBV beacon: TIS, DE, TIS, TIS gives
   ok, timeout, timeout, ok). A campaign that mixes EFC and CCC domains loses transactions. Cause unknown.
   [dsrc_l7_rse.py](dsrc_l7/dsrc_l7_rse.py), `try_to_start_bst_emission_and_await_vst`
@@ -98,7 +95,7 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
 ### ASN spec selection
 - [ ] **Spec swaps have no effect.** `global efc_asn_compilation` in `dsrc_transactions.py` and
   `activate_compiled_spec` change variables that `dsrc_l7_rse` never reads.
-  [dsrc_transactions.py:256](dsrc_l7/dsrc_transactions.py#L256), [dsrc_transactions.py:571](dsrc_l7/dsrc_transactions.py#L571)
+  [dsrc_transactions.py:242](dsrc_l7/dsrc_transactions.py#L242), [dsrc_transactions.py:464](dsrc_l7/dsrc_transactions.py#L464)
 - [ ] **The serializer ignores `asn_compile_filename`** and always loads `AXXESv1_2`.
   [dsrc_l7_uper_serialization.py:144](dsrc_l7/dsrc_l7_uper_serialization.py#L144)
 - [ ] **`verify_obe` always uses `EfcDsrcGeneric.EfcContainer`, even for AID 20.** `check` whether the CCC attrList
@@ -110,11 +107,6 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
   5.2.1). With only AID 0 in the BST, the VST lists no application, so it has no AC_CR-KeyRef: ask for AID 1 too.
   The TRP-4010-00A uses a fixed 4-byte password instead. Test with one GET: after 3 wrong credentials in a row, a
   TRP-4010 stops answering for a while. `SYSTEM_ELEMENT_FAKE_AC_CR` in [dsrc_l7_rse.py](dsrc_l7/dsrc_l7_rse.py)
-- [ ] **`resolve_transaction_profile` never uses the TD's transaction type.** `'default'` always maps to
-  `cardme_transaction`, so the TD's `default_transaction_type` is ignored. The `transaction_type_to_handler` map
-  also expects keys such as `'CARDME'`, while the config holds handler names. The function never calls
-  `set_toll_domain`, so it computes keys for the previous TD.
-  [dsrc_transactions.py:480-528](dsrc_l7/dsrc_transactions.py#L480-L528)
 - [ ] **`get_attributes_in_list` indexes a tuple as a dict.** `last_rs_t_apdu_val` is a `(choice, val)` tuple, so
   `['getResponse']` raises TypeError. The `except KeyError` branch reads the same key again.
   [dsrc_transactions.py:113-120](dsrc_l7/dsrc_transactions.py#L113-L120)
