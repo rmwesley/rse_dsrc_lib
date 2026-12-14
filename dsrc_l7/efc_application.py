@@ -149,10 +149,11 @@ class EfcLoop():
                 dsrc_l7_transactions_logger.error("Transaction error occurred during loop!", exc_info=True)
                 time.sleep(1)
 
-def build_efc_app(beacon_name:str, aid:int):
-    rse_app = build_and_init_rse_app(beacon_name, aid)
+def build_efc_app(beacon_name:str, aid:int|None=None):
+    """`aid` has no effect any more: each transaction uses the AIDs of its TD profile."""
+    rse_app = build_and_init_rse_app(beacon_name)
     return EfcApp(rse_app)
 
-def build_efc_loop_app(beacon_name:str, aid:int):
-    rse_app = build_and_init_rse_app(beacon_name, aid)
+def build_efc_loop_app(beacon_name:str, aid:int|None=None):
+    rse_app = build_and_init_rse_app(beacon_name)
     return EfcLoop(rse_app)

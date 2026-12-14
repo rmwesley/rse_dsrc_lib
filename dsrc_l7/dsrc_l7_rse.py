@@ -62,6 +62,8 @@ keep_looping = False
 
 BCM_CONF_FILENAME = "bcm_config.json"
 
+CCC_AID = 20
+
 ## SKIP DSRC AUTH
 SKIP_CONTRACT_DSRC_AUTH = False
 
@@ -236,8 +238,6 @@ class RseDsrcL7App():
     def __init__(self,
             pdu:int|None,
             beacon_name:str,
-            attr_container:CHOICE,
-            asn_compilation_name:str,
             keys:KeyStore,
         ) -> None:
         """pdu=None sets it to default 0x02"""
@@ -255,8 +255,10 @@ class RseDsrcL7App():
         self.transaction_uuid                         = None
 
         self.keys = keys
-        self.attr_container = attr_container
-        self.uper_serializer = build_serializer(asn_compilation_name)
+        self.efc_serializer = build_serializer('AXXES_EFC')
+        self.ccc_serializer = build_serializer('AXXES_CCC')
+        # Set for each transaction, from the AIDs of its BST
+        self.uper_serializer = self.efc_serializer
 
         # Initialize the host identifier if it is undefined!
         if not RSE_HOST_UUID_PATH.exists():
@@ -390,6 +392,9 @@ class RseDsrcL7App():
         # From here, no leftover transaction is left, we will create new transaction data files.
         self.transaction_data_filename = None
         self.transaction_uuid = None
+
+        # The EFC ASN.1 cannot decode the CCC attributes
+        self.uper_serializer = self.ccc_serializer if CCC_AID in mand_applications else self.efc_serializer
 
         mand_applications = [{'aid': mandatory_aid} for mandatory_aid in mand_applications]
         bst_value = {
@@ -856,26 +861,17 @@ class RseDsrcL7App():
         return await self.send_close_transaction_setmmi(eid)
 
 # RSE <> OBE = Host <> Host BAC L2 <> Beacon BAC L2 <> Beacon DSRC L7 <> OBE DSRC L7
-def build_rse_app(beacon_name:str, aid=20):
+def build_rse_app(beacon_name:str):
     """Initialize the beacon manager wrapper"""
     # PDU cannot be 0 or 1
     pdu = 0x02
-    if aid == 1:
-        t_apdu_container = efc_asn_compilation.EfcDsrcGeneric.T_APDUs
-        attr_container = efc_asn_compilation.EfcDsrcGeneric.EfcContainer
-        compilation_name = "AXXES_EFC"
-    elif aid == 20:
-        t_apdu_container = efc_asn_compilation.EfcCcc.CccTApdus
-        attr_container = efc_asn_compilation.EfcCcc.CccContainer
-        compilation_name = "AXXES_CCC"
-
-    rse_app = RseDsrcL7App(pdu, beacon_name, attr_container, compilation_name, load_key_store())
+    rse_app = RseDsrcL7App(pdu, beacon_name, load_key_store())
     rse_dsrc_l7_logger.debug("Initialized RSE DSRC L7 app!!")
     return rse_app
 
-def build_and_init_rse_app(beacon_name:str, aid=20):
+def build_and_init_rse_app(beacon_name:str):
     rse_dsrc_l7_logger.debug("Instantiating/Initializing BeaconManager class...")
-    rse_app = build_rse_app(beacon_name, aid)
+    rse_app = build_rse_app(beacon_name)
     rse_dsrc_l7_logger.debug("Initialized RSE DSRC L7 app!!")
 
     # SETTING BEACON TO TRANSPARENT MODE!!

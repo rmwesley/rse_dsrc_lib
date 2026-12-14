@@ -151,7 +151,7 @@ def main():
     parser.add_argument('--beacon', default='TGBV')
     args = parser.parse_args()
 
-    rse_app = build_efc_app(args.beacon, aid=1).rse_app
+    rse_app = build_efc_app(args.beacon).rse_app
     sys.exit(0 if asyncio.run(run_cases(rse_app, TD_PROFILES[args.td_key])) else 1)
 
 

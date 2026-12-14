@@ -52,7 +52,7 @@ def main():
     if unknown:
         parser.error(f'unknown TD: {sorted(unknown)}, use {list(TD_PROFILES)}')
 
-    efc_app = build_efc_app(args.beacon, aid=1)
+    efc_app = build_efc_app(args.beacon)
     asyncio.run(run_all(efc_app.rse_app, args.td_keys or list(TD_PROFILES)))
 
 

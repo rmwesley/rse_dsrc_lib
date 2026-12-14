@@ -100,8 +100,6 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
   [dsrc_l7_rse.py:140-151](dsrc_l7/dsrc_l7_rse.py#L140-L151)
 - [ ] **`send_close_transaction_setmmi_if_transaction_open` is inverted**: it closes only when no transaction is
   open. [dsrc_l7_rse.py:810](dsrc_l7/dsrc_l7_rse.py#L810)
-- [ ] **`build_rse_app` raises UnboundLocalError** for any AID other than 1 or 20.
-  [dsrc_l7_rse.py:819-828](dsrc_l7/dsrc_l7_rse.py#L819-L828)
 - [ ] **The T-APDU UPER log file is always empty.** The logger level is INFO, but every call is `.debug`.
   [dsrc_l7_rse.py:35](dsrc_l7/dsrc_l7_rse.py#L35)
 
