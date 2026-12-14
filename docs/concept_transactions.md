@@ -70,7 +70,7 @@ class TdSchedule(Protocol):
 FixedTd("TIS")                              # one TD
 Cycle(["TIS", "DE", "CH", "BE"])            # round robin (today: loop_transactions_on_toll_domains)
 FromSource(source)                          # ask a TollDomainSource each time (geolocated TD)
-Interleave(FromSource(source), Cycle(["TIS"]), every=3)   # today's "default + extra TDs", without its bug
+Interleave(FromSource(source), Cycle(["TIS"]), every=3)   # source, source, TIS, source, source, TIS...
 ```
 The library ships the protocol and `FixedTd`; no GPS, HTTP or shapefile code. The geolocated source lives in
 `rse_beacon_proxy`: `beacon_proxy.handover.ProxyTdSource` (standard library only, works in 32-bit Python) reads
@@ -105,5 +105,6 @@ and `toll_domain_gis_zones/` (ported to `rse_beacon_proxy` as `beacon_proxy.zone
   `@dsrc_transaction` and the old path in `tc_single_transaction`.
 - [x] `TransactionRunner` + `TransactionResult`; check the outcomes without a beacon with
   `tools/check_transaction_runner.py`, and on a beacon with `tools/run_transactions.py`.
-- [ ] `TollDomainSource`, `TdSchedule` (`FixedTd`, `Cycle`, `FromSource`, `Interleave`) and `Campaign`.
+- [x] `TollDomainSource` and `TdSchedule` (`dsrc_l7/td_schedules.py`); check them with `tools/check_td_schedules.py`.
+- [ ] `Campaign`.
 - [ ] `main.py` and the apps use `Campaign`; delete what "What goes away" lists.
