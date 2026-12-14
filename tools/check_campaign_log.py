@@ -4,6 +4,7 @@ Run from the parent folder of the repo:
     python -m rse_dsrc_lib.tools.check_campaign_log
 """
 import csv
+import datetime
 import pathlib
 import sys
 import tempfile
@@ -44,6 +45,7 @@ def main() -> bool:
         header, *rows = read_rows(log.path)
         checks['header'] = header == COLUMNS
         checks['rows and loop index'] = [[row[0], *row[2:]] for row in rows] == EXPECTED
+        checks['time has a UTC offset'] = all(datetime.datetime.fromisoformat(row[1]).tzinfo for row in rows)
         checks['no error text'] = SECRET not in log.path.read_text('utf-8')
 
     for name, ok in checks.items():

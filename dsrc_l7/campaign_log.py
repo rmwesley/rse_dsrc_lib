@@ -39,7 +39,7 @@ class CampaignLog:
         # The csv module writes None as an empty cell
         self._write_row([
             loop_index,
-            datetime.datetime.now().isoformat(timespec='seconds'),
+            datetime.datetime.now().astimezone().isoformat(timespec='seconds'),  # With the UTC offset
             result.td,
             result.uuid,
             result.outcome,
