@@ -23,7 +23,7 @@ package_root_dir = pathlib.Path(__file__).resolve().parent.parent
 with (package_root_dir / 'settings/td_transaction_config.json' ).open() as json_file:
     td_transaction_config = json.load(json_file)
 
-async def forced_cardme_transaction(rse_app:RseDsrcL7App, force_eid=None, mand_applications=[1, 20, 29], accessCredentialsPresent=False, set_mmi=True):
+async def forced_cardme_transaction(rse_app:RseDsrcL7App, force_eid=None, mand_applications=[1, 20, 29], accessCredentialsPresent=False, set_mmi=False):
     _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
     last_vst_value = init_rs_val[1]
     if not force_eid:
@@ -57,7 +57,7 @@ async def forced_cardme_transaction(rse_app:RseDsrcL7App, force_eid=None, mand_a
     else:
         await rse_app.send_close_transaction_echo(eid=eid)
 
-async def test_transaction(rse_app:RseDsrcL7App, force_eid=1, mand_applications=[1, 20, 29], accessCredentialsPresent=False, set_mmi=True):
+async def test_transaction(rse_app:RseDsrcL7App, force_eid=1, mand_applications=[1, 20, 29], accessCredentialsPresent=False, set_mmi=False):
     _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
     last_vst_value = init_rs_val[1]
     if force_eid is not None:
@@ -126,7 +126,7 @@ async def get_all_attributes(eid, mand_applications=[1, 20, 29], accessCredentia
     attrIdList = list(range(0, 128))
     return await get_attributes_in_list(eid, attrIdList, mand_applications=mand_applications)
 
-async def tc_single_transaction(rse_app:RseDsrcL7App, set_mmi=True, td_name='TIS'):
+async def tc_single_transaction(rse_app:RseDsrcL7App, set_mmi=False, td_name='TIS'):
     tc_manage_toll_domains.set_toll_domain(td_name)
 
     profile = TD_PROFILES[td_name]
@@ -460,7 +460,7 @@ async def ccc_2024_transaction(ctx:TransactionContext, set_mmi:bool):
         await rse_app.send_close_transaction_echo(eid=eid)
 
 @dsrc_transaction("kapsch_system_element_transaction")
-async def kapsch_system_element_transaction(rse_app:RseDsrcL7App, mand_applications=[0], accessCredentialsPresent=True, set_mmi=True):
+async def kapsch_system_element_transaction(rse_app:RseDsrcL7App, mand_applications=[0], accessCredentialsPresent=True, set_mmi=False):
     _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
     last_vst_value = init_rs_val[1]
     eid=0
@@ -531,7 +531,7 @@ def resolve_transaction_profile(toll_domain: str, script_name: str = 'default', 
         'handler_name': handler_name,
         'mand_applications': mand_applications,
         'accessCredentialsPresent': access_credentials_present,
-        'set_mmi': runtime_config.get('set_mmi', True),
+        'set_mmi': runtime_config.get('set_mmi', False),
         'security_profile': security_profile,
         'compiled_spec_name': compiled_spec_name,
     }
