@@ -246,7 +246,6 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
       `default_td.txt` and `beacon_name.txt`. Pass these values to the constructors (`RseDsrcL7App(config=...)`).
 - [ ] Remove the import-time log file handlers. A library only calls `logging.getLogger(__name__)`; the app
       configures the handlers and the levels.
-- [ ] Do the same in `obu_dsrc_security`: the TD security config and the master-key path become arguments.
 
 ### Shared transaction service (used by both the API and the GUI)
 Design and steps: [docs/concept_transactions.md](docs/concept_transactions.md). It replaces the global current TD,

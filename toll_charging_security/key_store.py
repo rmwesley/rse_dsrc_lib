@@ -47,7 +47,12 @@ class DictKeyStore:
         return self._master_keys_by_td[td_key]
 
 
-def load_key_store() -> DictKeyStore:
-    """The keys configured in obu_dsrc_security, which reads its key files when it is imported."""
+def load_key_store(keyset_names_path: str|None = None, master_keys_path: str|None = None) -> DictKeyStore:
+    """Read the two key files now. Without paths, the files set in obu_dsrc_security/globals.py.
+
+    keyset_names_path: which keyset each contract uses, by TD. master_keys_path: the keys of each keyset."""
+    from obu_dsrc_security import globals as default_paths
     from obu_dsrc_security.dsrc_security import dsrc_mk_by_device_and_td_loader
-    return DictKeyStore(dsrc_mk_by_device_and_td_loader.master_keys_by_toll_domain)
+    return DictKeyStore(dsrc_mk_by_device_and_td_loader.load_master_keys_by_toll_domain(
+        keyset_names_path or default_paths.OBU_MK_CONF_PATH,
+        master_keys_path or default_paths.DSRC_MKSETS_CONF_PATH))
