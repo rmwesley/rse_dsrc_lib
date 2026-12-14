@@ -230,19 +230,23 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
 
 ---
 
-## Decisions to make before fixing
-1. **Transaction cleanup**: decide who closes a transaction on error. Options: each transaction function, one
-   wrapper around every registry call, or `initialize_transaction` as a context manager.
-2. **Concurrency model**: run one transaction at a time behind an `asyncio.Lock`, or run serial I/O in a worker
-   thread (`asyncio.to_thread`).
-3. **Master-key shape**: pick one shape (`{ref: hex}` or `{ref: {mk_hex_value, kcv_hex}}`) and convert to it in a
-   single place.
+## Decisions
+1. **Transaction cleanup**: `initialize_transaction` becomes an async context manager. Its exit always sends the
+   close (ECHO / release) and writes the transaction file, also on exceptions.
+2. **No blocking code in async code**: no `time.sleep`, and serial I/O goes through `asyncio.to_thread` or an
+   async serial layer.
+3. **No shared pycrate state**: no module-level CHOICE singletons. Each transaction gets its own objects, or
+   decodes and copies the value before the next call.
+4. **No module globals for runtime state** (`loop_set_mmi_bool`, `keep_looping`, `SKIP_CONTRACT_DSRC_AUTH`, the
+   compiled spec): they become attributes of `RseDsrcL7App` or of its config.
+5. **Master-key shape**: `{ref: {mk_hex_value, kcv_hex}}`. The KCV is needed for key checks and by the other
+   libraries. Tooling to import a key from its hex value: see `obu_dsrc_security/TODO.md`.
 
 ---
 
 ## Library roadmap
 
-`rse_dsrc_app` becomes `rse_dsrc_lib`, a library. Apps live next to it: `rse_beacon_proxy_api`, `rse_beacon_proxy_web`,
+`rse_dsrc_lib` needs to be reworked into a true library. Apps live next to it: `rse_beacon_proxy_api`, `rse_beacon_proxy_web`,
 `rse_dsrc_test_gui`, `rse_deployment`.
 
 ### Split
@@ -259,10 +263,15 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
 - [ ] Do the same in `obu_dsrc_security`: the TD security config and the master-key path become arguments.
 
 ### Shared transaction service (used by both the API and the GUI)
+Design and steps: [docs/concept_transactions.md](docs/concept_transactions.md). It replaces the global current TD,
+`default_td.txt` and the three `EfcLoop` loops.
 - [ ] `TransactionRunner`: runs one transaction by TD name, or with explicit settings (type, attributeIds,
       security level, AIDs, SET_MMI). It returns a result object, not only log lines.
-- [ ] `Campaign`: loops on a TD list, can be stopped, and emits one event per transaction. It writes the
-      per-loop CSV (identifiers only).
+- [ ] `Campaign`: loops on a `TdSchedule` (fixed TD, TD list, or a `TollDomainSource` such as the Beacon Proxy's
+      geolocated `ProxyTdSource`), can be stopped, and emits one event per transaction. It writes the per-loop
+      CSV (identifiers only).
+- [ ] Remove the GPS/zone code (`fastapi_apps/rse_gps_sync_app.py`, `toll_domain_gis_zones/`): the TD from a
+      position is decided in `rse_beacon_proxy` (`beacon_proxy.zones`) and handed over through `TollDomainSource`.
 
 ### Features
 - [ ] Decode `VST.obeConfiguration.obeStatus` into a summary: the raw value in hex plus `battery_low: bool`.
