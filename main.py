@@ -1,11 +1,19 @@
+"""Run transactions on the beacon, with colored logs. Ctrl+C stops it.
+
+Run it from the parent folder of the repo:
+    py -3.14 -m rse_dsrc_lib.main               one transaction in DEFAULT_TDS
+    py -3.14 -m rse_dsrc_lib.main DE            one transaction in DE
+    py -3.14 -m rse_dsrc_lib.main TIS DE CH     loop over these TDs
+"""
 import asyncio
-
-# Importing the definitions of the Python DLL loader, mainly consisting of enums and foreign functions
-# Function prototypes return foreign functions when called with a long pointer address, LPFN, as input
-from rse_dsrc_lib.dsrc_l7.efc_application import EfcApp, build_efc_app, EfcLoop, build_efc_loop_app
-from rse_dsrc_lib.dsrc_l7.dsrc_transactions import tc_single_transaction
-
 import logging
+import sys
+
+from rse_dsrc_lib.dsrc_l7.campaign import Campaign
+from rse_dsrc_lib.dsrc_l7.dsrc_l7_rse import build_and_init_rse_app
+from rse_dsrc_lib.dsrc_l7.dsrc_transactions import CTX_TRANSACTION_REGISTRY, TD_PROFILES
+from rse_dsrc_lib.dsrc_l7.td_schedules import Cycle
+from rse_dsrc_lib.dsrc_l7.transaction_runner import TransactionRunner
 
 root_logger = logging.getLogger()
 
@@ -45,42 +53,39 @@ console_handler.setLevel(logging.INFO)
 root_logger.addHandler(console_handler)
 root_logger.propagate = True
 
-async def forced_cardme_transaction(efc_app:EfcApp, force_eid=1):
-    await efc_app.execute_transaction("forced_cardme_transaction", force_eid)
+# More than one TD: loop over them
+DEFAULT_TDS = ['DE']
+# CCC
+# DEFAULT_TDS = ['CH', 'CEA', 'NL', 'BE', 'DE']
+# EFC
+# DEFAULT_TDS = ['VIA-T2', 'TIS', 'IT_CEN', 'TIS_INCONNU']
+# EFC and CCC
+# DEFAULT_TDS = ['TIS', 'EasyGo', 'CH', 'BE']
+# DEFAULT_TDS = ['NL', 'TIS', 'DE', 'CH', 'BE', 'VIA-T2', 'IT_CEN']
 
-async def default_transaction(efc_app:EfcApp):
-    await efc_app.td_default_transaction(set_mmi=False)
+PAUSE_S = 5.0
+SET_MMI = False     # True: the OBE beeps at the end of each transaction
 
-async def single_transaction(efc_app:EfcApp, td_name='TIS'):
-    await tc_single_transaction(efc_app.rse_app, set_mmi=False, td_name=td_name)
 
-async def toll_domains_transaction_loop(efc_loop:EfcLoop, td_list:list[str] = ['TIS', 'EasyGo', 'DE', 'CH', 'BE']):
-    await efc_loop.loop_transactions_on_toll_domains(beep_state=False, td_list=td_list, sleep_time=5.0)
+async def run(runner:TransactionRunner, td_list:list[str]):
+    campaign = Campaign(runner, Cycle(td_list), TD_PROFILES, pause_s=PAUSE_S, set_mmi=SET_MMI)
+    stop = asyncio.Event()
+    async for result in campaign.run(stop):
+        print(f'{result.td}: {result.outcome}, OBE authentic: {result.obe_authentic}', flush=True)
+        if len(td_list) == 1:
+            stop.set()
 
-async def default_toll_domain_transaction_loop(efc_loop:EfcLoop, extra_td_list:list[str] = ['TIS']):
-    await efc_loop.loop_transactions_with_default_td_and_extra_tds(beep_state=False, extra_td_list=extra_td_list, sleep_time=5.0)
 
 # Main execution
 if __name__ == "__main__":
-    efc_app = build_efc_app("TGBV", aid=1)
-    # efc_app.rse_app.SKIP_CONTRACT_DSRC_AUTH = True
+    td_list = sys.argv[1:] or DEFAULT_TDS
+    unknown = set(td_list) - set(TD_PROFILES)
+    if unknown:
+        sys.exit(f'Unknown TD: {sorted(unknown)}, use {list(TD_PROFILES)}')
 
-    # efc_loop = build_efc_loop_app("TGBV", aid=20)
-
-    # asyncio.run(default_toll_domain_transaction_loop(extra_td_list=['NL', 'BE', 'DE']))
-    # asyncio.run(default_toll_domain_transaction_loop(extra_td_list=['EasyGo', 'VIA-T2']))
-    # CCC
-    # asyncio.run(toll_domains_transaction_loop(['CH', 'CEA', 'NL', 'BE', 'DE']))
-
-    # EFC
-    # # asyncio.run(forced_cardme_transaction(1))
-    # asyncio.run(toll_domains_transaction_loop(td_list=['TIS', 'EasyGo', 'CH', 'BE']))
-    # asyncio.run(default_transaction())
-
-    asyncio.run(single_transaction(efc_app, 'TIS'))
-
-    # asyncio.run(toll_domains_transaction_loop(['VIA-T2', 'TIS', 'IT_CEN', 'TIS_INCONNU']))
-
-    # asyncio.run(toll_domains_transaction_loop(['NL', 'TIS', 'DE', 'CH', 'BE', 'VIA-T2', 'IT_CEN']))
-    # asyncio.run(toll_domains_transaction_loop(['IT_CEN', 'TIS', 'NL', 'BE', 'DE']))
-    # asyncio.run(toll_domains_transaction_loop(['TIS', 'IT_CEN', 'NL', 'BE', 'DE']))
+    rse_app = build_and_init_rse_app("TGBV")
+    # rse_app.SKIP_CONTRACT_DSRC_AUTH = True
+    try:
+        asyncio.run(run(TransactionRunner(rse_app, CTX_TRANSACTION_REGISTRY), td_list))
+    except KeyboardInterrupt:
+        print('Stopped')

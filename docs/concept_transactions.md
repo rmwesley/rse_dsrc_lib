@@ -109,4 +109,5 @@ and `toll_domain_gis_zones/` (ported to `rse_beacon_proxy` as `beacon_proxy.zone
 - [x] `Campaign` (`dsrc_l7/campaign.py`); check it without a beacon with `tools/check_campaign.py`, and on a beacon with
   `tools/run_campaign.py`.
 - [ ] Per-loop CSV of a campaign.
-- [ ] `main.py` and the apps use `Campaign`; delete what "What goes away" lists.
+- [x] `main.py` uses `Campaign`.
+- [ ] The apps use `Campaign`; delete what "What goes away" lists.

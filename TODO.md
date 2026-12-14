@@ -205,7 +205,7 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
 - [ ] `routers/beacon.py` defines `shutdown` and `get_last_vst` twice, and `/reset-beacon` returns "shut down".
 - [ ] In `tc_td_config_loader.assemble_device_contract_ref_hex_str`, `f'{efc_cm:12X}'` pads with spaces, and the
   error message says "too long" for an input that is too short.
-- [ ] `ColoredFormatterWrapper.__init__` does not call `super().__init__()`. [main.py:32](main.py#L32)
+- [ ] `ColoredFormatterWrapper.__init__` does not call `super().__init__()`. [main.py:40](main.py#L40)
 - [ ] The duplicate `SKIP_CONTRACT_DSRC_AUTH` and `keep_looping` globals in `driver_manager.py` are unused.
 
 ---
