@@ -105,9 +105,6 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
 ### DSRC L7
 - [ ] **The BST `time` is off by the UTC offset.** `datetime.utcnow().timestamp()` treats the naive UTC datetime as
   local time. `check` ISO 14906 BST `time` (UNIX seconds, UTC). [dsrc_l7_rse.py:382](dsrc_l7/dsrc_l7_rse.py#L382)
-- [ ] **The OBE auth keyRef does not match the request.** GET_STAMPED sends `operator_auk_ref` (default 111), but
-  the check uses a hardcoded 115. `check` ISO 14906 GetStampedRq `keyRef`.
-  [dsrc_l7_rse.py:200](dsrc_l7/dsrc_l7_rse.py#L200), [dsrc_l7_rse.py:732](dsrc_l7/dsrc_l7_rse.py#L732)
 - [ ] **`SKIP_CONTRACT_DSRC_AUTH` does not work as intended.** It is a module global, but `main.py` sets it as an
   instance attribute that nothing reads. When it is `True`, `verify_obe_auth` returns `None`, so `authResult`
   becomes NULL. [dsrc_l7_rse.py:196](dsrc_l7/dsrc_l7_rse.py#L196), [main.py:66](main.py#L66)

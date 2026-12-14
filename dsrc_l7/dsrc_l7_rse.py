@@ -159,7 +159,7 @@ def compute_rnd_rse_from_session_time():
     return rnd_rse_bytes_val
 
 
-def verify_obe_auth(last_vst_val, get_st_act_rs_val, rnd_rse_val, attr_container:CHOICE, keys:KeyStore):
+def verify_obe_auth(last_vst_val, get_st_act_rs_val, rnd_rse_val, attr_container:CHOICE, keys:KeyStore, auk_ref:int):
     if 'responseParameter' not in get_st_act_rs_val:
         # Not a GET_STAMPED.response!!
         return False
@@ -198,7 +198,7 @@ def verify_obe_auth(last_vst_val, get_st_act_rs_val, rnd_rse_val, attr_container
         obu_contract_ref = custom_its_per_decoders.get_obu_contract_ref_from_vst_value(eid, last_vst_val)
         td_name = tc_manage_toll_domains.get_current_toll_domain()
         norm = tc_manage_toll_domains.get_current_security_norm()
-        authenticator = tc_dsrc_auth.compute_authenticator_with_device_contract_ref_and_auk_ref(pan_bytes, obu_contract_ref, attribute_list_bytes, rnd_rse_int, td_name, norm, keys, 115)
+        authenticator = tc_dsrc_auth.compute_authenticator_with_device_contract_ref_and_auk_ref(pan_bytes, obu_contract_ref, attribute_list_bytes, rnd_rse_int, td_name, norm, keys, auk_ref)
 
         if provided_authenticator == authenticator:
             rse_dsrc_l7_logger.info('[OBE AUTH] OK: OBE is authentic!')
@@ -235,6 +235,8 @@ class RseDsrcL7App():
         self.beacon_name:str                          = beacon_name
         self.bac_l7_driver:tgbv_bac_l7.TgbvBacL7|ops1955_bac_l7.Ops1955BacL7 = get_rse_driver(beacon_name)
         self.rnd_rse_val                              = compute_rnd_rse_from_session_time()
+        # Key ref of the last GET_STAMPED.request: the response does not repeat it
+        self.requested_auk_ref:int|None              = None
         self.init_data                                = None
         self.last_rs_t_apdu_val:tuple[str, Any]|None  = None
         self.last_vst_val:dict[str, Any]|None         = None
@@ -495,7 +497,7 @@ class RseDsrcL7App():
 
         if not self.last_vst_val or not get_st_act_rs_val or not self.rnd_rse_val or not attr_list_efc_container:
             return False
-        return verify_obe_auth(self.last_vst_val, get_st_act_rs_val, self.rnd_rse_val, attr_list_efc_container, self.keys)
+        return verify_obe_auth(self.last_vst_val, get_st_act_rs_val, self.rnd_rse_val, attr_list_efc_container, self.keys, self.requested_auk_ref)
 
     async def check_and_update_beacon_state(self):
         if self.beacon_name is None:
@@ -728,6 +730,7 @@ class RseDsrcL7App():
 
         rse_dsrc_l7_logger.debug(f"Preparing a GET_STAMPED.request to get attributes with ids {attrIdList}")
         self.update_rnd_rse()
+        self.requested_auk_ref = operator_auk_ref
 
         get_stamped_rq_value = {
             'attributeIdList': attrIdList,
