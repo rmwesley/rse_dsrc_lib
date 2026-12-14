@@ -5,13 +5,13 @@ import pathlib
 from typing import Protocol
 
 from ..toll_charging_security import tc_dsrc_contracts, tc_manage_toll_domains
-from ..toll_charging_security.td_profiles import load_profiles
+from ..toll_charging_security.td_profiles import TollDomainProfile, load_profiles
 
 from axxes_asn_compiles.ASN.compiled_DSRC_instances import AXXESv1_2
 EFCv5 = AXXESv1_2
 from axxes_asn_compiles.ASN.compiled_DSRC_instances import CCCv1
 
-from .dsrc_l7_rse import RseDsrcL7App, EIDNotFoundException
+from .dsrc_l7_rse import RseDsrcL7App, EIDNotFoundException, TransactionContext
 
 SLEEP_AFTER_ABORTING_TRANSACTION = 0.3
 dsrc_l7_transactions_logger = logging.getLogger(__name__)
@@ -142,6 +142,9 @@ async def tc_single_transaction(rse_app:RseDsrcL7App, set_mmi=True, td_name='TIS
     tc_manage_toll_domains.set_toll_domain(td_name)
 
     profile = TD_PROFILES[td_name]
+    if profile.transaction in CTX_TRANSACTION_REGISTRY:
+        return await run_ctx_transaction(rse_app, profile, set_mmi)
+
     accessCredentialsPresent = profile.security_level == 1
 
     transaction_func = DSRC_TRANSACTION_REGISTRY[profile.transaction]
@@ -151,6 +154,27 @@ async def tc_single_transaction(rse_app:RseDsrcL7App, set_mmi=True, td_name='TIS
         # The functions not ported to rse_app.transaction() yet only close when nothing fails
         await rse_app.close_if_open()
 
+async def run_ctx_transaction(rse_app:RseDsrcL7App, profile:TollDomainProfile, set_mmi:bool):
+    try:
+        async with rse_app.transaction(profile) as ctx:
+            return await CTX_TRANSACTION_REGISTRY[profile.transaction](ctx, set_mmi)
+    except tc_dsrc_contracts.NoValidObeEfcmFoundInVst as exc:
+        await asyncio.sleep(SLEEP_AFTER_ABORTING_TRANSACTION)
+        raise AbortedTransaction(f'No valid EFC-CM!! Details:\n  {repr(exc)}') from exc
+
+class CtxTransactionFunc(Protocol):
+    """A transaction function that gets an open transaction, see RseDsrcL7App.transaction()."""
+    async def __call__(self, ctx:TransactionContext, set_mmi:bool) -> None:
+        ...
+
+CTX_TRANSACTION_REGISTRY:dict[str, CtxTransactionFunc] = {}
+def ctx_transaction(name):
+    def decorator(func):
+        CTX_TRANSACTION_REGISTRY[name] = func
+        return func
+    return decorator
+
+# Not ported to ctx_transaction yet: these functions open the transaction by themselves
 class TransactionFunc(Protocol):
     async def __call__(self,
         rse_app:RseDsrcL7App,
@@ -167,12 +191,11 @@ def dsrc_transaction(name):
         return func
     return decorator
 
-@dsrc_transaction("pista_transaction")
-@dsrc_transaction("cardme_transaction")
-async def cardme_transaction(rse_app:RseDsrcL7App, mand_applications=[1, 20, 29], accessCredentialsPresent=False, set_mmi=True):
-    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
-    last_vst_value = init_rs_val[1]
-    eid = await get_eid_in_vst_with_valid_contract_else_abort_transaction(rse_app, vst_value=last_vst_value)
+@ctx_transaction("pista_transaction")
+@ctx_transaction("cardme_transaction")
+async def cardme_transaction(ctx:TransactionContext, set_mmi:bool):
+    rse_app, eid = ctx.rse_app, ctx.eid
+    accessCredentialsPresent = ctx.profile.security_level == 1
 
     # Getting payment info!! (Core part)
     await rse_app.presentation_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[32])
@@ -481,8 +504,8 @@ async def kapsch_system_element_transaction(rse_app:RseDsrcL7App, mand_applicati
     else:
         await rse_app.send_close_transaction_echo(eid=eid)
 
-# Keep below the last @dsrc_transaction: the registry must be complete to validate the config
-TD_PROFILES = load_profiles(td_transaction_config, DSRC_TRANSACTION_REGISTRY)
+# Keep below the last transaction function: the registries must be complete to validate the config
+TD_PROFILES = load_profiles(td_transaction_config, {*DSRC_TRANSACTION_REGISTRY, *CTX_TRANSACTION_REGISTRY})
 
 def resolve_transaction_profile(toll_domain: str, script_name: str = 'default', runtime_config: dict | None = None, compiled_spec_name: str | None = None) -> dict:
     runtime_config = runtime_config or {}
