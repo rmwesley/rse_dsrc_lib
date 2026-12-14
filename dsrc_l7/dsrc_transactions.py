@@ -241,17 +241,16 @@ async def cardme_transaction(ctx:TransactionContext, set_mmi:bool):
     else:
         await rse_app.send_close_transaction_echo(eid=eid)
 
-@dsrc_transaction("tis_vl_transaction")
-async def tis_vl_transaction(rse_app:RseDsrcL7App, mand_applications=[1, 20, 29], accessCredentialsPresent=False, set_mmi=True):
+@ctx_transaction("tis_vl_transaction")
+async def tis_vl_transaction(ctx:TransactionContext, set_mmi:bool):
     """
     Used in the context of TIS VL CIP CARDME/Liber-t transactions.
     TIS: Télépéage Inter Sociétés
     CIP: Commission Interautoroutes Péage
     VL: Véhicule Léger
     """
-    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
-    last_vst_value = init_rs_val[1]
-    eid = await get_eid_in_vst_with_valid_contract_else_abort_transaction(rse_app, vst_value=last_vst_value)
+    rse_app, eid = ctx.rse_app, ctx.eid
+    accessCredentialsPresent = ctx.profile.security_level == 1
 
     await rse_app.presentation_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[32])
 
