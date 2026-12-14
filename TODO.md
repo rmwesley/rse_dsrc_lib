@@ -50,11 +50,6 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
   [dsrc_l7_rse.py:595-643](dsrc_l7/dsrc_l7_rse.py#L595-L643)
 
 ### BAC L2 (serial)
-- [ ] **Serial timeouts are set on the wrong object.** The code sets `self.timeout` on `BacHost`, not
-  `self.serial.timeout`. As a result, the first ENQ read can block forever (pyserial default `timeout=None`), and
-  `serial_rx_unblock_delay` is never applied.
-  Seen twice on the TGBV beacon on 2026-12-14: a run hangs without an error (probably this, `check`).
-  [bac_l2_host2beacon.py:225](bac_l2/bac_l2_host2beacon.py#L225), [bac_l2_host2beacon.py:249](bac_l2/bac_l2_host2beacon.py#L249)
 - [ ] **Every response waits an extra 100 ms.** `_wait_for_transfer_req_from_dest` sleeps 0.1 s after every read,
   including successful ones. It also logs "No transfer request received" at INFO every time.
   [bac_l2_host2beacon.py:263-267](bac_l2/bac_l2_host2beacon.py#L263-L267)

@@ -222,7 +222,7 @@ class BacHost():
         That is, the Host asks to be the source and the beacon the destination of a message.
         The Host thus sends an ENQ and waits for an ACK (with a timeout)"""
         # Setting timeout to T1!
-        self.timeout = self.TRANSFER_REQUEST_TIMEOUT
+        self.serial.timeout = self.TRANSFER_REQUEST_TIMEOUT
 
         received_char = b''
 
@@ -246,12 +246,12 @@ class BacHost():
     def read_with_timeout(self, size:int, timeout_delay:float|None):
         previous_timeout_value = self.serial.timeout
 
-        self.timeout = timeout_delay
+        self.serial.timeout = timeout_delay
         received_char = self.serial.read(size)
         # if received_char == b'':
         #     raise TimeoutError(f'Received no char from COM serial port after {timeout_delay} seconds!')
 
-        self.timeout = previous_timeout_value
+        self.serial.timeout = previous_timeout_value
         return received_char
 
     async def _wait_for_transfer_req_from_dest(self, unblock_delay=None):
