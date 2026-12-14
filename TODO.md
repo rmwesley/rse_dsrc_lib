@@ -16,15 +16,7 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
 
 ## P1: crashes, hangs, data loss
 
-### Transaction loops and startup
-- [ ] **Loops raise NameError.** `loop_set_mmi_bool` is read as a global, but it is never defined at module level.
-  Read `self.loop_set_mmi_bool` instead.
-  [efc_application.py:106](dsrc_l7/efc_application.py#L106), [efc_application.py:139](dsrc_l7/efc_application.py#L139)
-- [ ] **The default-TD loop loses the default TD.** `get_current_toll_domain()` returns the last TD the loop set
-  (the last extra TD), not the default TD. Read the default TD from `tc_default_td_value_handler`.
-  [efc_application.py:126](dsrc_l7/efc_application.py#L126)
-- [ ] **`keep_looping = False` in the `except` blocks is a local variable**, so the loops never stop.
-  [efc_application.py:85](dsrc_l7/efc_application.py#L85), [efc_application.py:116](dsrc_l7/efc_application.py#L116)
+### Startup
 - [ ] **FastAPI startup fails.** `RseInitService.start` awaits the sync `build_and_init_rse_app()`, which it calls
   without `beacon_name`. That function calls `asyncio.run` inside the running loop. On failure, `stop()` calls
   `dsrc_l7_rse.change_trx_mode`, which no longer exists as a module function. The app it builds is also thrown away.
@@ -59,9 +51,9 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
   message anyway. [bac_l2_host2beacon.py:188-189](bac_l2/bac_l2_host2beacon.py#L188-L189)
 
 ### Transaction flow and persistence
-- [ ] **Transactions started without `tc_single_transaction` are not closed on an exception**:
-  `EfcApp.execute_transaction` and `EfcLoop.loop_transactions`. The next transaction closes them. Port them to
-  `rse_app.transaction(profile)`. [efc_application.py:24](dsrc_l7/efc_application.py#L24)
+- [ ] **Transactions started with `EfcApp.execute_transaction` are not closed on an exception.** The next
+  transaction closes them. Port it to `rse_app.transaction(profile)`.
+  [efc_application.py:16](dsrc_l7/efc_application.py#L16)
 - [ ] **The transaction right after a BST timeout also times out** (seen on the TGBV beacon: TIS, DE, TIS, TIS gives
   ok, timeout, timeout, ok). A campaign that mixes EFC and CCC domains loses transactions. Cause unknown.
   [dsrc_l7_rse.py](dsrc_l7/dsrc_l7_rse.py), `try_to_start_bst_emission_and_await_vst`
@@ -217,7 +209,7 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
    async serial layer.
 3. **No shared pycrate state**: no module-level CHOICE singletons. Each transaction gets its own objects, or
    decodes and copies the value before the next call.
-4. **No module globals for runtime state** (`loop_set_mmi_bool`, `keep_looping`, `SKIP_CONTRACT_DSRC_AUTH`, the
+4. **No module globals for runtime state** (`keep_looping`, `SKIP_CONTRACT_DSRC_AUTH`, the
    compiled spec): they become attributes of `RseDsrcL7App` or of its config.
 5. **Master-key shape**: `{ref: {mk_hex_value, kcv_hex}}`. The KCV is needed for key checks and by the other
    libraries. Tooling to import a key from its hex value: see `obu_dsrc_security/TODO.md`.
@@ -242,8 +234,8 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
       configures the handlers and the levels.
 
 ### Shared transaction service (used by both the API and the GUI)
-Design and steps: [docs/concept_transactions.md](docs/concept_transactions.md). It replaces the global current TD,
-`default_td.txt` and the three `EfcLoop` loops.
+Design and steps: [docs/concept_transactions.md](docs/concept_transactions.md). It replaces the global current TD
+and `default_td.txt`.
 - [ ] `TransactionRunner` runs a TD profile. Also let it run explicit settings (type, attributeIds, security level,
       AIDs).
 - [ ] `Campaign` writes a per-loop CSV (identifiers only).

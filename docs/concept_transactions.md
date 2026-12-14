@@ -8,9 +8,6 @@ Apps (`rse_beacon_proxy`, the test GUI) are written against this design already.
   lookup and the persistence read it, so the TD of a transaction is whatever ran last.
 - **The default TD comes from `settings/default_td.txt`, read at import.** A GPS update writes the file and never
   reaches the running app.
-- **`EfcLoop` has three loop methods** (`loop_transactions`, `loop_transactions_on_toll_domains`,
-  `loop_transactions_with_default_td_and_extra_tds`). Each mixes three things: which TD comes next, how to loop,
-  and how to stop. Their stop flags are local variables, and the "default + extras" loop loses the default TD.
 - **Transactions do not always close**: an exception partway leaves the OBE session open.
 
 ## The design: four separate pieces
@@ -68,7 +65,7 @@ class TdSchedule(Protocol):
     def next_td(self) -> str: ...
 
 FixedTd("TIS")                              # one TD
-Cycle(["TIS", "DE", "CH", "BE"])            # round robin (today: loop_transactions_on_toll_domains)
+Cycle(["TIS", "DE", "CH", "BE"])            # round robin
 FromSource(source)                          # ask a TollDomainSource each time (geolocated TD)
 Interleave(FromSource(source), Cycle(["TIS"]), every=3)   # source, source, TIS, source, source, TIS...
 ```
@@ -89,7 +86,7 @@ async for result in campaign.run(stop):     # one TransactionResult per transact
 
 ## What goes away
 `tc_default_td_value_handler.py`, `settings/default_td.txt`, `set_toll_domain` / `reset_toll_domain` /
-`update_default_toll_domain` and their globals, `EfcLoop` and its three loops, `fastapi_apps/rse_gps_sync_app.py`,
+`update_default_toll_domain` and their globals, `fastapi_apps/rse_gps_sync_app.py`,
 and `toll_domain_gis_zones/` (ported to `rse_beacon_proxy` as `beacon_proxy.zones`).
 
 ## Steps (one commit each, tests green before each)
