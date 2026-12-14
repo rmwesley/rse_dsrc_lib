@@ -5,6 +5,7 @@ import pathlib
 from typing import Protocol
 
 from ..toll_charging_security import tc_dsrc_contracts, tc_manage_toll_domains
+from ..toll_charging_security.td_profiles import load_profiles
 
 from axxes_asn_compiles.ASN.compiled_DSRC_instances import AXXESv1_2
 EFCv5 = AXXESv1_2
@@ -140,12 +141,11 @@ async def get_all_attributes(eid, mand_applications=[1, 20, 29], accessCredentia
 async def tc_single_transaction(rse_app:RseDsrcL7App, set_mmi=True, td_name='TIS'):
     tc_manage_toll_domains.set_toll_domain(td_name)
 
-    transaction_func_name = td_transaction_config['td_conf_by_td_name'][td_name]['default_transaction_type']
-    default_mand_applications = td_transaction_config['td_conf_by_td_name'][td_name]['mandApplications']
-    accessCredentialsPresent = tc_manage_toll_domains.td_is_en15509_level_1()
+    profile = TD_PROFILES[td_name]
+    accessCredentialsPresent = profile.security_level == 1
 
-    transaction_func = DSRC_TRANSACTION_REGISTRY[transaction_func_name]
-    return await transaction_func(rse_app, default_mand_applications, accessCredentialsPresent, set_mmi)
+    transaction_func = DSRC_TRANSACTION_REGISTRY[profile.transaction]
+    return await transaction_func(rse_app, profile.mand_applications, accessCredentialsPresent, set_mmi)
 
 class TransactionFunc(Protocol):
     async def __call__(self,
@@ -476,6 +476,9 @@ async def kapsch_system_element_transaction(rse_app:RseDsrcL7App, mand_applicati
         await rse_app.send_close_transaction_setmmi(eid=eid)
     else:
         await rse_app.send_close_transaction_echo(eid=eid)
+
+# Keep below the last @dsrc_transaction: the registry must be complete to validate the config
+TD_PROFILES = load_profiles(td_transaction_config, DSRC_TRANSACTION_REGISTRY)
 
 def resolve_transaction_profile(toll_domain: str, script_name: str = 'default', runtime_config: dict | None = None, compiled_spec_name: str | None = None) -> dict:
     runtime_config = runtime_config or {}
