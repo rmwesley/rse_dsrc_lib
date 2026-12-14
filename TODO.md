@@ -69,17 +69,15 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
   message anyway. [bac_l2_host2beacon.py:188-189](bac_l2/bac_l2_host2beacon.py#L188-L189)
 
 ### Transaction flow and persistence
-- [ ] **A bare `except:` in `initialize_transaction`** catches its own `BeaconManagerException`, and also
-  `CancelledError` and `KeyboardInterrupt`. [dsrc_l7_rse.py:368-374](dsrc_l7/dsrc_l7_rse.py#L368-L374)
 - [ ] **The leftover-close ECHO goes into the previous transaction's file.** `transaction_data_filename` still
   points to the old transaction when `send_close_transaction_echo` runs.
   [dsrc_l7_rse.py:326-328](dsrc_l7/dsrc_l7_rse.py#L326-L328)
 - [ ] **A failed OBE check loses the T-APDU.** If `verify_obe` raises (no master keys, a KeyError on the PAN), the
   exception skips `add_t_apdu_data_to_transaction_data` and the transaction stays open.
   [dsrc_l7_rse.py:480-482](dsrc_l7/dsrc_l7_rse.py#L480-L482)
-- [ ] **No transaction function closes on an exception.** An `ObuResponseTimeout` or `CommandRefused` partway
-  through leaves the transaction open. The loops only catch `BstTimeout`, `AbortedTransaction` and
-  `UnclosedTransactionException`. [dsrc_transactions.py:168](dsrc_l7/dsrc_transactions.py#L168)
+- [ ] **Transactions started without `tc_single_transaction` are not closed on an exception**:
+  `EfcApp.execute_transaction` and `EfcLoop.loop_transactions`. The next transaction closes them.
+  [efc_application.py:24](dsrc_l7/efc_application.py#L24)
 - [ ] **The persistence search raises KeyError** when an `actionRequest` does not get an `actionResponse` back,
   and when a GET has no `attrIdList` (the field is OPTIONAL).
   [disk_transaction_persistence.py:79](dsrc_transactions/disk_transaction_persistence.py#L79), [disk_transaction_persistence.py:92](dsrc_transactions/disk_transaction_persistence.py#L92)

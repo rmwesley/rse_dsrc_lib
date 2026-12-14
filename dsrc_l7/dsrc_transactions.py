@@ -145,7 +145,11 @@ async def tc_single_transaction(rse_app:RseDsrcL7App, set_mmi=True, td_name='TIS
     accessCredentialsPresent = profile.security_level == 1
 
     transaction_func = DSRC_TRANSACTION_REGISTRY[profile.transaction]
-    return await transaction_func(rse_app, profile.mand_applications, accessCredentialsPresent, set_mmi)
+    try:
+        return await transaction_func(rse_app, profile.mand_applications, accessCredentialsPresent, set_mmi)
+    finally:
+        # The functions not ported to rse_app.transaction() yet only close when nothing fails
+        await rse_app.close_if_open()
 
 class TransactionFunc(Protocol):
     async def __call__(self,

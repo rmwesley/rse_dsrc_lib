@@ -370,13 +370,7 @@ class RseDsrcL7App():
 
         await self.check_and_update_beacon_state()
 
-        try:
-            if self.bac_l7_driver._is_transaction_in_progress():
-                rse_dsrc_l7_logger.error("Do not try to initilize a transaction! One is already in progress!")
-                # bcm_logger.debug("We lock the thread until the opened transaction is closed!")
-                raise BeaconManagerException("Transaction already in progress!!")
-        except:
-            await self.send_close_transaction_echo()
+        await self.close_if_open()
 
         mand_applications = [{'aid': mandatory_aid} for mandatory_aid in mand_applications]
         bst_value = {
@@ -412,6 +406,16 @@ class RseDsrcL7App():
         self.transaction_data_filename, self.transaction_uuid, self.init_data = disk_transaction_persistence.create_transaction_data_file_from_init_phase_data(init_rq_jval, bst_choice, init_rs_jval, vst_choice)
 
         return (bst_value, init_rs_val)
+
+    async def close_if_open(self):
+        """Close the transaction with an ECHO if it is still open. Log a failure, so the first error stays visible."""
+        if not self.bac_l7_driver._is_transaction_in_progress():
+            return
+        rse_dsrc_l7_logger.warning('Transaction still open! Closing...')
+        try:
+            await self.send_close_transaction_echo()
+        except Exception as exc:
+            rse_dsrc_l7_logger.error(f'Could not close the transaction: {exc!r}')
 
     async def init_and_close_transaction_with_cb(
             self,
