@@ -58,9 +58,6 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
   [bac_l2_host2beacon.py:397-400](bac_l2/bac_l2_host2beacon.py#L397-L400)
 - [ ] **A frame with a bad CRC is returned after 8 failed retries.** Raise after the loop instead.
   [bac_l2_host2beacon.py:430-454](bac_l2/bac_l2_host2beacon.py#L430-L454)
-- [ ] **An ENQ conflict drops the request.** `_send_request_message` gets `False` and never sends the message, so
-  the caller waits for a response that never comes.
-  [bac_l2_host2beacon.py:181](bac_l2/bac_l2_host2beacon.py#L181), [bac_l2_host2beacon.py:233-236](bac_l2/bac_l2_host2beacon.py#L233-L236)
 - [ ] **`_wait_for_transfer_req_from_dest` returns `False` on EOT**, but the caller ignores the result and reads a
   message anyway. [bac_l2_host2beacon.py:188-189](bac_l2/bac_l2_host2beacon.py#L188-L189)
 

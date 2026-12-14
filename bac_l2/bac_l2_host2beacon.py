@@ -179,10 +179,8 @@ class BacHost():
     def _send_request_message(self, message_content:bytes):
         """Send a message to beacon.
         That is, a request from Host to Beacon."""
-        command_id = message_content[0]
-
-        if self._send_request_to_transfer_msg_to_dest():
-            self._transfer_message(message_content)
+        self._send_request_to_transfer_msg_to_dest()
+        self._transfer_message(message_content)
 
     async def _receive_response_message(self, command_id:int, response_timeout:float|None=RESPONSE_TIMEOUT):
         response_queue = self.async_response_queue_dict_by_command_id[command_id]
@@ -215,11 +213,21 @@ class BacHost():
     def _beacon_resolve_enq_conflict(self):
         self._send_request_to_transfer_msg_to_dest()
 
-    def _host_resolve_enq_conflict(self):
-        self.serial.write(ACK)
-        self._receive_message()
+    def _host_resolve_enq_conflict(self) -> bytes:
+        """The beacon is the primary station: it sends its ENQ again and goes first (TGB_VOIE_DS_Ind2A, 4.1.1.6.1).
+        Return the char received if it is not that ENQ, or b'' when the Host must send its own ENQ again."""
+        received_char = self.read_with_timeout(1, timeout_delay=self.receiver.EOT_CHAR_TIMEOUT)
+        if received_char != ENQ:
+            return received_char
 
-    def _send_request_to_transfer_msg_to_dest(self) -> bool:
+        self.serial.write(ACK)
+        message_content = self._receive_message()
+        # Nobody waits for it anymore: a VST after the BST timeout, or an answer to a stopped program
+        bac_serial_wrapper_logger.warning(f'Late message from beacon dropped, command ID: 0x{message_content[:1].hex().upper()}')
+        self.serial.timeout = self.TRANSFER_REQUEST_TIMEOUT
+        return b''
+
+    def _send_request_to_transfer_msg_to_dest(self):
         """Request sent from host to beacon to transfer a message.
 
         That is, the Host asks to be the source and the beacon the destination of a message.
@@ -234,9 +242,10 @@ class BacHost():
         while received_char != ACK:
             # Contention (ENQ conflict) resolution for Host
             if received_char == ENQ:
-                bac_serial_wrapper_logger.error('ENQ conflict!!')
-                self._host_resolve_enq_conflict()
-                return False
+                bac_serial_wrapper_logger.warning('ENQ conflict!!')
+                received_char = self._host_resolve_enq_conflict()
+                if received_char == ACK:
+                    break
             if transfer_request_counter > MAX_TRANSFER_REQ_RETRIES:
                 raise BacL2Exception('Maximum transfer request retries exceeded!!')
             self.serial.write(ENQ)
@@ -244,7 +253,6 @@ class BacHost():
             received_char = self.serial.read(1)
             bac_serial_wrapper_logger.debug(f'ENQ (0x05) response (should be an ACK, 0x06): 0x{received_char.hex().upper()}')
             transfer_request_counter += 1
-        return True
 
     def read_with_timeout(self, size:int, timeout_delay:float|None):
         previous_timeout_value = self.serial.timeout
