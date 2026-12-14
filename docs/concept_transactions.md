@@ -96,7 +96,9 @@ and `toll_domain_gis_zones/` (ported to `rse_beacon_proxy` as `beacon_proxy.zone
 - [x] `rse_app.transaction(profile)` async context manager and `TransactionContext`; check it on a beacon with
   `tools/check_transaction_close.py`. `tc_single_transaction` has the same guard until every function is ported.
 - [x] Port `cardme_transaction` (also PISTA) and `tis_vl_transaction` to `(ctx, set_mmi)`, with `@ctx_transaction`.
-- [ ] Port the CCC ones, then delete `@dsrc_transaction` and the old path in `tc_single_transaction`.
+- [x] Port the CCC ones.
+- [ ] Port or drop `kapsch_system_element_transaction` (EID 0, no contract, used by no TD), then delete
+  `@dsrc_transaction` and the old path in `tc_single_transaction`.
 - [ ] `TransactionRunner` + `TransactionResult`.
 - [ ] `TollDomainSource`, `TdSchedule` (`FixedTd`, `Cycle`, `FromSource`, `Interleave`) and `Campaign`.
 - [ ] `main.py` and the apps use `Campaign`; delete what "What goes away" lists.

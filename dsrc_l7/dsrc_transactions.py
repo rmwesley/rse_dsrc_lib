@@ -23,18 +23,6 @@ package_root_dir = pathlib.Path(__file__).resolve().parent.parent
 with (package_root_dir / 'settings/td_transaction_config.json' ).open() as json_file:
     td_transaction_config = json.load(json_file)
 
-async def get_eid_in_vst_with_valid_contract_else_abort_transaction(rse_app:RseDsrcL7App, vst_value: dict):
-    if type(vst_value) is not dict:
-        raise ValueError(f"vst_value should be of type dict, got: {type(vst_value)}")
-    try:
-        td_name = tc_manage_toll_domains.get_current_toll_domain()
-        return tc_dsrc_contracts.get_eid_in_vst_with_valid_contract_in_td(vst_value=vst_value, td_name=td_name, keys=rse_app.keys)
-    except tc_dsrc_contracts.NoValidObeEfcmFoundInVst as exc:
-        dsrc_l7_transactions_logger.info(f'Aborting transaction due to no valid EFC-CM in VST: {vst_value}')
-        await rse_app.send_close_transaction_echo()
-        await asyncio.sleep(SLEEP_AFTER_ABORTING_TRANSACTION)
-        raise AbortedTransaction(f'No valid EFC-CM!! Details:\n  {repr(exc)}')
-
 async def forced_cardme_transaction(rse_app:RseDsrcL7App, force_eid=None, mand_applications=[1, 20, 29], accessCredentialsPresent=False, set_mmi=True):
     _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
     last_vst_value = init_rs_val[1]
@@ -277,15 +265,14 @@ async def tis_vl_transaction(ctx:TransactionContext, set_mmi:bool):
     else:
         await rse_app.send_close_transaction_echo(eid=eid)
 
-@dsrc_transaction("test_ccc_2009_transaction")
-async def test_ccc_2009_transaction(rse_app:RseDsrcL7App, mand_applications=[1, 20, 29], accessCredentialsPresent=True, set_mmi=True):
+@ctx_transaction("test_ccc_2009_transaction")
+async def test_ccc_2009_transaction(ctx:TransactionContext, set_mmi:bool):
     global efc_asn_compilation
     # Compiled CCC 2015 specs
     efc_asn_compilation = CCCv1
 
-    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
-    last_vst_value = init_rs_val[1]
-    eid = await get_eid_in_vst_with_valid_contract_else_abort_transaction(rse_app, vst_value=last_vst_value)
+    rse_app, eid = ctx.rse_app, ctx.eid
+    accessCredentialsPresent = ctx.profile.security_level == 1
 
     await rse_app.presentation_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[32])
 
@@ -313,15 +300,14 @@ async def test_ccc_2009_transaction(rse_app:RseDsrcL7App, mand_applications=[1, 
         await rse_app.send_close_transaction_echo(eid=eid)
     efc_asn_compilation = AXXESv1_2
 
-@dsrc_transaction("test_ccc_2009_transaction_old")
-async def test_ccc_2009_transaction_old(rse_app:RseDsrcL7App, mand_applications=[1, 20, 29], accessCredentialsPresent=True, set_mmi=True):
+@ctx_transaction("test_ccc_2009_transaction_old")
+async def test_ccc_2009_transaction_old(ctx:TransactionContext, set_mmi:bool):
     global efc_asn_compilation
     # Compiled CCC 2015 specs
     efc_asn_compilation = CCCv1
 
-    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
-    last_vst_value = init_rs_val[1]
-    eid = await get_eid_in_vst_with_valid_contract_else_abort_transaction(rse_app, vst_value=last_vst_value)
+    rse_app, eid = ctx.rse_app, ctx.eid
+    accessCredentialsPresent = ctx.profile.security_level == 1
 
     await rse_app.presentation_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[32])
 
@@ -349,15 +335,14 @@ async def test_ccc_2009_transaction_old(rse_app:RseDsrcL7App, mand_applications=
         await rse_app.send_close_transaction_echo(eid=eid)
     efc_asn_compilation = AXXESv1_2
 
-@dsrc_transaction("ccc_2015_status_history_transaction")
-async def ccc_2015_status_history_transaction(rse_app:RseDsrcL7App, mand_applications=[1, 20, 29], accessCredentialsPresent=True, set_mmi=True):
+@ctx_transaction("ccc_2015_status_history_transaction")
+async def ccc_2015_status_history_transaction(ctx:TransactionContext, set_mmi:bool):
     global efc_asn_compilation
     # Compiled CCC 2015 specs
     efc_asn_compilation = EFCv5
 
-    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
-    last_vst_value = init_rs_val[1]
-    eid = await get_eid_in_vst_with_valid_contract_else_abort_transaction(rse_app, vst_value=last_vst_value)
+    rse_app, eid = ctx.rse_app, ctx.eid
+    accessCredentialsPresent = ctx.profile.security_level == 1
 
     await rse_app.presentation_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[32])
 
@@ -379,15 +364,14 @@ async def ccc_2015_status_history_transaction(rse_app:RseDsrcL7App, mand_applica
         await rse_app.send_close_transaction_echo(eid=eid)
     efc_asn_compilation = AXXESv1_2
 
-@dsrc_transaction("test_ccc_2015_transaction")
-async def test_ccc_2015_transaction(rse_app:RseDsrcL7App, mand_applications=[1, 20, 29], accessCredentialsPresent=True, set_mmi=True):
+@ctx_transaction("test_ccc_2015_transaction")
+async def test_ccc_2015_transaction(ctx:TransactionContext, set_mmi:bool):
     global efc_asn_compilation
     # Compiled CCC 2015 specs
     efc_asn_compilation = EFCv5
 
-    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
-    last_vst_value = init_rs_val[1]
-    eid = await get_eid_in_vst_with_valid_contract_else_abort_transaction(rse_app, vst_value=last_vst_value)
+    rse_app, eid = ctx.rse_app, ctx.eid
+    accessCredentialsPresent = ctx.profile.security_level == 1
 
     await rse_app.presentation_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[32])
 
@@ -422,12 +406,10 @@ async def test_ccc_2015_transaction(rse_app:RseDsrcL7App, mand_applications=[1, 
         await rse_app.send_close_transaction_echo(eid=eid)
     efc_asn_compilation = AXXESv1_2
 
-@dsrc_transaction("ccc_2023_transaction")
-async def ccc_2023_transaction(rse_app:RseDsrcL7App, mand_applications=[1, 20, 29], accessCredentialsPresent=True, set_mmi=True):
-    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
-    last_vst_value = init_rs_val[1]
-
-    eid = await get_eid_in_vst_with_valid_contract_else_abort_transaction(rse_app, vst_value=last_vst_value)
+@ctx_transaction("ccc_2023_transaction")
+async def ccc_2023_transaction(ctx:TransactionContext, set_mmi:bool):
+    rse_app, eid = ctx.rse_app, ctx.eid
+    accessCredentialsPresent = ctx.profile.security_level == 1
 
     await rse_app.presentation_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[32])
 
@@ -450,12 +432,10 @@ async def ccc_2023_transaction(rse_app:RseDsrcL7App, mand_applications=[1, 20, 2
     else:
         await rse_app.send_close_transaction_echo(eid=eid)
 
-@dsrc_transaction("ccc_2024_transaction")
-async def ccc_2024_transaction(rse_app:RseDsrcL7App, mand_applications=[1, 20, 29], accessCredentialsPresent=True, set_mmi=True):
-    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
-    last_vst_value = init_rs_val[1]
-
-    eid = await get_eid_in_vst_with_valid_contract_else_abort_transaction(rse_app, vst_value=last_vst_value)
+@ctx_transaction("ccc_2024_transaction")
+async def ccc_2024_transaction(ctx:TransactionContext, set_mmi:bool):
+    rse_app, eid = ctx.rse_app, ctx.eid
+    accessCredentialsPresent = ctx.profile.security_level == 1
 
     await rse_app.presentation_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[32])
 
