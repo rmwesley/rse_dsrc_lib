@@ -23,7 +23,7 @@ class VstSummary:
     manufacturer_id: int
     equipment_class: int
     obe_status: int | None  # Raw value: the battery bit depends on the ISO 14906 edition
-    efc_cm: str | None      # In hex, of the application used. None when the transaction was aborted
+    efc_cm: str | None      # In hex, of the application used. None: aborted, or no parameter in the VST
 
 
 @dataclass(frozen=True)
@@ -82,7 +82,7 @@ def summarize_vst(vst: dict, eid: int | None) -> VstSummary:
     obe_config = vst['obeConfiguration']
     efc_cm = None
     for application in vst['applications']:
-        if eid is not None and application.get('eid') == eid:
+        if eid is not None and application.get('eid') == eid and 'parameter' in application:
             # The VST parameter starts with the EFC-CM (6 bytes)
             efc_cm = application['parameter'][1][:6].hex().upper()
     return VstSummary(

@@ -63,6 +63,11 @@ keep_looping = False
 BCM_CONF_FILENAME = "bcm_config.json"
 
 CCC_AID = 20
+# Kapsch System Element: data of the OBE itself (serial number, battery...), so no contract and no VST parameter
+SYSTEM_ELEMENT_AID = 0
+SYSTEM_ELEMENT_EID = 0
+# TODO: fake. Compute it from the RndOBE (GET_NONCE) and the Kapsch access key of the OBE model (803952C, 5.2.1)
+SYSTEM_ELEMENT_FAKE_AC_CR = bytes.fromhex('DEADBEEF')
 
 ## SKIP DSRC AUTH
 SKIP_CONTRACT_DSRC_AUTH = False
@@ -233,7 +238,7 @@ class TransactionContext:
     rse_app: 'RseDsrcL7App'
     profile: TollDomainProfile
     vst: dict[str, Any]
-    eid: int                    # Application of the VST with a contract known in the TD
+    eid: int                    # Application of the VST with a contract known in the TD, or the System Element (0)
 
 class RseDsrcL7App():
     def __init__(self,
@@ -452,7 +457,10 @@ class RseDsrcL7App():
         tc_manage_toll_domains.set_toll_domain(profile.key)
         try:
             _, (_, vst) = await self.initialize_transaction(mand_applications=profile.mand_applications)
-            eid = tc_dsrc_contracts.get_eid_in_vst_with_valid_contract_in_td(vst, profile.key, self.keys)
+            if profile.mand_applications == (SYSTEM_ELEMENT_AID,):
+                eid = SYSTEM_ELEMENT_EID
+            else:
+                eid = tc_dsrc_contracts.get_eid_in_vst_with_valid_contract_in_td(vst, profile.key, self.keys)
             yield TransactionContext(self, profile, vst, eid)
         finally:
             await self.close_if_open()
@@ -572,8 +580,7 @@ class RseDsrcL7App():
         return self.init_data
 
     def get_parameter_for_eid(self, eid):
-        # Kapsch System Element: EID 0, no VST parameter
-        if eid == 0:
+        if eid == SYSTEM_ELEMENT_EID:
             rse_dsrc_l7_logger.debug(f'Kapsch System Element has no Parameter in VST!!!')
             return b''
         return self.get_parameter_bytes_from_eid_on_vst_value(eid=eid)
@@ -601,6 +608,10 @@ class RseDsrcL7App():
 
     def compute_access_credentials_for_eid(self, eid:int) -> bytes:
         rse_dsrc_l7_logger.debug(f"Computing Access Credentials for EID {eid}...")
+        if eid == SYSTEM_ELEMENT_EID:
+            # The OBE should refuse it, and a TRP-4010 stops answering for a while after 3 wrong ones in a row
+            rse_dsrc_l7_logger.warning('System Element (EID 0): fake access credentials!!')
+            return SYSTEM_ELEMENT_FAKE_AC_CR
         decoded_vst_param = self.decode_vst_parameter_with_eid_only(eid)
 
         if len(decoded_vst_param) == 1:

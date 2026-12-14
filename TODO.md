@@ -105,6 +105,11 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
   encoding differs. [dsrc_l7_rse.py:491](dsrc_l7/dsrc_l7_rse.py#L491)
 
 ### Transaction selection
+- [ ] **The Kapsch System Element (EID 0) uses fake access credentials**, so the OBE should refuse them. Get the
+  RndOBE with a GET_NONCE on EID 0 and derive the key from the Kapsch master key and the AC_CR-KeyRef (803952C,
+  5.2.1). With only AID 0 in the BST, the VST lists no application, so it has no AC_CR-KeyRef: ask for AID 1 too.
+  The TRP-4010-00A uses a fixed 4-byte password instead. Test with one GET: after 3 wrong credentials in a row, a
+  TRP-4010 stops answering for a while. `SYSTEM_ELEMENT_FAKE_AC_CR` in [dsrc_l7_rse.py](dsrc_l7/dsrc_l7_rse.py)
 - [ ] **`resolve_transaction_profile` never uses the TD's transaction type.** `'default'` always maps to
   `cardme_transaction`, so the TD's `default_transaction_type` is ignored. The `transaction_type_to_handler` map
   also expects keys such as `'CARDME'`, while the config holds handler names. The function never calls

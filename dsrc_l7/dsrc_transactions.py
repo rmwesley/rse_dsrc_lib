@@ -459,11 +459,14 @@ async def ccc_2024_transaction(ctx:TransactionContext, set_mmi:bool):
     else:
         await rse_app.send_close_transaction_echo(eid=eid)
 
-@dsrc_transaction("kapsch_system_element_transaction")
-async def kapsch_system_element_transaction(rse_app:RseDsrcL7App, mand_applications=[0], accessCredentialsPresent=True, set_mmi=False):
-    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
-    last_vst_value = init_rs_val[1]
-    eid=0
+@ctx_transaction("kapsch_system_element_transaction")
+async def kapsch_system_element_transaction(ctx:TransactionContext, set_mmi:bool):
+    """
+    Read the System Element (AID 0, EID 0) of a Kapsch OBE. The TD profile needs mandApplications [0].
+    Attributes: Kapsch 803952C, 4.2.1. Security level 1 sends fake access credentials for now (TODO).
+    """
+    rse_app, eid = ctx.rse_app, ctx.eid
+    accessCredentialsPresent = ctx.profile.security_level == 1
 
     await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[1, 2, 3])
     await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[6, 7])

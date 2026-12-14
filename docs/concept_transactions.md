@@ -98,8 +98,8 @@ and `toll_domain_gis_zones/` (ported to `rse_beacon_proxy` as `beacon_proxy.zone
   `tools/check_transaction_close.py`. `tc_single_transaction` has the same guard until every function is ported.
 - [x] Port `cardme_transaction` (also PISTA) and `tis_vl_transaction` to `(ctx, set_mmi)`, with `@ctx_transaction`.
 - [x] Port the CCC ones.
-- [ ] Port or drop `kapsch_system_element_transaction` (EID 0, no contract, used by no TD), then delete
-  `@dsrc_transaction` and the old path in `tc_single_transaction`.
+- [x] Port `kapsch_system_element_transaction` (AID 0, EID 0, no contract, used by no TD yet).
+- [ ] Delete `@dsrc_transaction` and the old path in `tc_single_transaction`.
 - [x] `TransactionRunner` + `TransactionResult`; check the outcomes without a beacon with
   `tools/check_transaction_runner.py`, and on a beacon with `tools/run_transactions.py`.
 - [x] `TollDomainSource` and `TdSchedule` (`dsrc_l7/td_schedules.py`); check them with `tools/check_td_schedules.py`.
