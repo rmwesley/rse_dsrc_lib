@@ -180,7 +180,7 @@ class PertelBacL7(bac_l2_host2beacon.BacHost):
             VST, variable size:
         """
         message_content = bytes([0x03]) + t_apdu_containing_bst
-        response_content = await self.send_command(message_content)
+        response_content = await self.send_command(message_content, response_timeout=None)
 
         if response_content[1] != 0:
             pertel_bac_l7_logger.critical(f'Error response when requesting for BST!! Could not initialize BST. Response message: 0x{response_content.hex().upper()}')
@@ -316,7 +316,7 @@ class PertelBacL7(bac_l2_host2beacon.BacHost):
             VST, variable size:
             """
         message_content = bytes([0x17]) + t_apdu_containing_bst
-        response_content = await self.send_command(message_content)
+        response_content = await self.send_command(message_content, response_timeout=None)
 
         # Removing Command ID 0x17
         self.t_apdu_containing_vst = response_content[1:]

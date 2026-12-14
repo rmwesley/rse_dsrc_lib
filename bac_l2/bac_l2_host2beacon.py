@@ -3,6 +3,7 @@ import typing
 import serial
 import logging
 import asyncio
+import time
 from datetime import datetime
 
 ByteString = typing.Union[bytes, bytearray]
@@ -58,6 +59,8 @@ CONTROL_CHARS = [ENQ, ACK, NAK, EOT, DLE, STX, ETX]
 
 MAX_TRANSFER_REQ_RETRIES = 255
 MAX_MSG_TRANSFER_RETRIES = 8
+# Seconds to wait for the answer to a command. The slowest one seen on a TGBV is 1.3 s (mode change)
+RESPONSE_TIMEOUT = 5.0
 
 # SOURCE_MAX_RESPONSE_MAX_UNIT_INTERVALS = 2000
 # DEST_MAX_REQUEST_MAX_UNIT_INTERVALS = 2000
@@ -154,21 +157,21 @@ class BacHost():
         # I made this a queue so requests can await for their respective response to arrive.
         self.async_response_queue_dict_by_command_id = MessageQueuesDict()
 
-    async def send_command(self, message_content:bytes) -> bytes:
-        return await self.send_command_and_await_response(message_content)
+    async def send_command(self, message_content:bytes, response_timeout:float|None=RESPONSE_TIMEOUT) -> bytes:
+        return await self.send_command_and_await_response(message_content, response_timeout)
 
     def send_command_and_block_until_response(self, message_content:bytes) -> bytes:
         future = self.send_command_and_await_response(message_content)
         response_content = self.async_message_loop.run_until_complete(future)
         return response_content
 
-    async def send_command_and_await_response(self, message_content:bytes) -> bytes:
-        """Send message and await a response from Beacon"""
+    async def send_command_and_await_response(self, message_content:bytes, response_timeout:float|None=RESPONSE_TIMEOUT) -> bytes:
+        """Send message and await a response from Beacon. response_timeout=None waits forever (BST: no OBE yet)"""
         command_id = message_content[0]
         command_response_queue = self.async_response_queue_dict_by_command_id[command_id]
 
         self._send_request_message(message_content)
-        await self._receive_response_message(command_id)
+        await self._receive_response_message(command_id, response_timeout)
 
         response_content = await command_response_queue.get()
         return response_content
@@ -181,11 +184,11 @@ class BacHost():
         if self._send_request_to_transfer_msg_to_dest():
             self._transfer_message(message_content)
 
-    async def _receive_response_message(self, command_id:int):
+    async def _receive_response_message(self, command_id:int, response_timeout:float|None=RESPONSE_TIMEOUT):
         response_queue = self.async_response_queue_dict_by_command_id[command_id]
 
         response_content = b''
-        await self._wait_for_transfer_req_from_dest()
+        await self._wait_for_transfer_req_from_dest(response_timeout=response_timeout)
         response_content = self._receive_message()
 
         await response_queue.put(response_content)
@@ -254,8 +257,9 @@ class BacHost():
         self.serial.timeout = previous_timeout_value
         return received_char
 
-    async def _wait_for_transfer_req_from_dest(self, unblock_delay=None):
+    async def _wait_for_transfer_req_from_dest(self, unblock_delay=None, response_timeout:float|None=RESPONSE_TIMEOUT):
         """Wait function to read 1 byte from serial port."""
+        start = time.monotonic()
         if unblock_delay is None and 'serial_rx_unblock_delay' in self.bac_l2_config:
             unblock_delay = self.bac_l2_config['serial_rx_unblock_delay']
 
@@ -263,6 +267,8 @@ class BacHost():
         while len(received_char) != 1:
             received_char = self.read_with_timeout(1, timeout_delay=unblock_delay)
             bac_serial_wrapper_logger.info(f'No transfer request received from destination in {unblock_delay} seconds...')
+            if not received_char and response_timeout is not None and time.monotonic() - start > response_timeout:
+                raise BacL2Exception(f'No response from beacon after {response_timeout} seconds!!')
             # Sleep this process so other async tasks can be executed!
             await asyncio.sleep(0.1)
 
