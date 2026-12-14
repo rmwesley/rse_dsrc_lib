@@ -83,9 +83,9 @@ campaign = Campaign(runner, FromSource(ProxyTdSource(fallback_td="TIS")), profil
 async for result in campaign.run(stop):     # one TransactionResult per transaction
     log_result(result)
 ```
-- Stops between transactions when `stop` is set; cancellation is safe because the runner always closes.
+- Stops between transactions when `stop` is set, also during the pause; cancellation is safe because the runner always closes.
 - A TD the schedule returns that has no profile gives an `error` result and the campaign goes on.
-- It writes the per-loop CSV (identifiers only), as in the roadmap.
+- Not done yet: the per-loop CSV (identifiers only), as in the roadmap.
 
 ## What goes away
 `tc_default_td_value_handler.py`, `settings/default_td.txt`, `set_toll_domain` / `reset_toll_domain` /
@@ -106,5 +106,7 @@ and `toll_domain_gis_zones/` (ported to `rse_beacon_proxy` as `beacon_proxy.zone
 - [x] `TransactionRunner` + `TransactionResult`; check the outcomes without a beacon with
   `tools/check_transaction_runner.py`, and on a beacon with `tools/run_transactions.py`.
 - [x] `TollDomainSource` and `TdSchedule` (`dsrc_l7/td_schedules.py`); check them with `tools/check_td_schedules.py`.
-- [ ] `Campaign`.
+- [x] `Campaign` (`dsrc_l7/campaign.py`); check it without a beacon with `tools/check_campaign.py`, and on a beacon with
+  `tools/run_campaign.py`.
+- [ ] Per-loop CSV of a campaign.
 - [ ] `main.py` and the apps use `Campaign`; delete what "What goes away" lists.

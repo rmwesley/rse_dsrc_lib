@@ -246,9 +246,7 @@ Design and steps: [docs/concept_transactions.md](docs/concept_transactions.md). 
 `default_td.txt` and the three `EfcLoop` loops.
 - [ ] `TransactionRunner` runs a TD profile. Also let it run explicit settings (type, attributeIds, security level,
       AIDs).
-- [ ] `Campaign`: loops on a `TdSchedule` (fixed TD, TD list, or a `TollDomainSource` such as the Beacon Proxy's
-      geolocated `ProxyTdSource`), can be stopped, and emits one event per transaction. It writes the per-loop
-      CSV (identifiers only).
+- [ ] `Campaign` writes a per-loop CSV (identifiers only).
 - [ ] Remove the GPS/zone code (`fastapi_apps/rse_gps_sync_app.py`, `toll_domain_gis_zones/`): the TD from a
       position is decided in `rse_beacon_proxy` (`beacon_proxy.zones`) and handed over through `TollDomainSource`.
 

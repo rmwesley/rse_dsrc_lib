@@ -29,7 +29,7 @@ class VstSummary:
 @dataclass(frozen=True)
 class TransactionResult:
     td: str                 # TollDomainProfile.key
-    transaction: str
+    transaction: str | None  # None when the TD has no profile
     outcome: Outcome
     uuid: str | None        # None when there is no transaction file (no VST received)
     vst: VstSummary | None
