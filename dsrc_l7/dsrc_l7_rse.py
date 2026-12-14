@@ -307,6 +307,9 @@ class RseDsrcL7App():
                 await self.bac_l7_driver._pertel_stop_bst_emission()
                 # raise exc
                 raise BstTimeout('BST response timeout!')
+            except asyncio.CancelledError:
+                await self.bac_l7_driver._pertel_stop_bst_emission()
+                raise
         else:
             response = await self.bac_l7_driver._pertel_start_bst_emission_and_await_vst(fragmented_t_apdu_with_bst)
 
