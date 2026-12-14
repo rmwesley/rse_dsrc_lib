@@ -28,7 +28,7 @@ async def get_eid_in_vst_with_valid_contract_else_abort_transaction(rse_app:RseD
         raise ValueError(f"vst_value should be of type dict, got: {type(vst_value)}")
     try:
         td_name = tc_manage_toll_domains.get_current_toll_domain()
-        return tc_dsrc_contracts.get_eid_in_vst_with_valid_contract_in_td(vst_value=vst_value, td_name=td_name)
+        return tc_dsrc_contracts.get_eid_in_vst_with_valid_contract_in_td(vst_value=vst_value, td_name=td_name, keys=rse_app.keys)
     except tc_dsrc_contracts.NoValidObeEfcmFoundInVst as exc:
         dsrc_l7_transactions_logger.info(f'Aborting transaction due to no valid EFC-CM in VST: {vst_value}')
         await rse_app.send_close_transaction_echo()

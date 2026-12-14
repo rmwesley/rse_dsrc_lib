@@ -2,10 +2,9 @@ import logging
 
 from obu_dsrc_security.dsrc_security import dsrc_mk_by_device_and_td_loader
 
-td_security_logger = logging.getLogger(__name__)
+from .key_store import TollDomainMasterKeysNotFoundException, ObuMasterKeysNotFoundException
 
-class TollDomainMasterKeysNotFoundException(Exception):
-    pass
+td_security_logger = logging.getLogger(__name__)
 
 def get_master_keys_by_obu_contract_from_td_name(toll_domain_name:str):
     # Check if Master Keys could properly be loaded for Toll Domain
@@ -29,8 +28,6 @@ def check_if_obu_contract_is_known_on_td(efc_cm: bytes|int|str, manufacturer_id:
         td_security_logger.debug(f'OBU contract {obu_contract_ref} not valid in TD {td_name}! Valid contracts: {valid_contracts}')
     return result
 
-class ObuMasterKeysNotFoundException(Exception):
-    pass
 class MasterKeysObjNotInitialized(Exception):
     pass
 

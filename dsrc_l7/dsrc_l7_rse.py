@@ -16,6 +16,7 @@ from custom_its_decoders import custom_its_per_decoders
 from ..globals import LOG_DIR, RSE_HOST_UUID_PATH, SETTINGS_DIR
 from ..bac_l7 import ops1955_bac_l7, pertel_bac_l7, tgbv_bac_l7
 from ..toll_charging_security import tc_dsrc_auth, tc_manage_toll_domains
+from ..toll_charging_security.key_store import KeyStore, load_key_store
 from ..dsrc_transactions import disk_transaction_persistence
 from .dsrc_l7_uper_serialization import build_serializer
 
@@ -158,7 +159,7 @@ def compute_rnd_rse_from_session_time():
     return rnd_rse_bytes_val
 
 
-def verify_obe_auth(last_vst_val, get_st_act_rs_val, rnd_rse_val, attr_container:CHOICE):
+def verify_obe_auth(last_vst_val, get_st_act_rs_val, rnd_rse_val, attr_container:CHOICE, keys:KeyStore):
     if 'responseParameter' not in get_st_act_rs_val:
         # Not a GET_STAMPED.response!!
         return False
@@ -197,7 +198,7 @@ def verify_obe_auth(last_vst_val, get_st_act_rs_val, rnd_rse_val, attr_container
         obu_contract_ref = custom_its_per_decoders.get_obu_contract_ref_from_vst_value(eid, last_vst_val)
         td_name = tc_manage_toll_domains.get_current_toll_domain()
         norm = tc_manage_toll_domains.get_current_security_norm()
-        authenticator = tc_dsrc_auth.compute_authenticator_with_device_contract_ref_and_auk_ref(pan_bytes, obu_contract_ref, attribute_list_bytes, rnd_rse_int, td_name, norm, 115)
+        authenticator = tc_dsrc_auth.compute_authenticator_with_device_contract_ref_and_auk_ref(pan_bytes, obu_contract_ref, attribute_list_bytes, rnd_rse_int, td_name, norm, keys, 115)
 
         if provided_authenticator == authenticator:
             rse_dsrc_l7_logger.info('[OBE AUTH] OK: OBE is authentic!')
@@ -226,6 +227,7 @@ class RseDsrcL7App():
             beacon_name:str,
             attr_container:CHOICE,
             asn_compilation_name:str,
+            keys:KeyStore,
         ) -> None:
         """pdu=None sets it to default 0x02"""
         self.frag_header                              = pdu_to_frag_header(pdu)
@@ -239,6 +241,7 @@ class RseDsrcL7App():
         self.transaction_data_filename                = None
         self.transaction_uuid                         = None
 
+        self.keys = keys
         self.attr_container = attr_container
         self.uper_serializer = build_serializer(asn_compilation_name)
 
@@ -492,7 +495,7 @@ class RseDsrcL7App():
 
         if not self.last_vst_val or not get_st_act_rs_val or not self.rnd_rse_val or not attr_list_efc_container:
             return False
-        return verify_obe_auth(self.last_vst_val, get_st_act_rs_val, self.rnd_rse_val, attr_list_efc_container)
+        return verify_obe_auth(self.last_vst_val, get_st_act_rs_val, self.rnd_rse_val, attr_list_efc_container, self.keys)
 
     async def check_and_update_beacon_state(self):
         if self.beacon_name is None:
@@ -558,7 +561,7 @@ class RseDsrcL7App():
         obu_contract_ref = self.get_obu_contract_ref_with_eid_only(eid)
 
         td_name = tc_manage_toll_domains.get_current_toll_domain()
-        access_credentials_int = tc_dsrc_auth.compute_access_credentials_for_obu_on_td(obu_contract_ref, rnd_obe, ac_cr_key_ref, td_name=td_name)
+        access_credentials_int = tc_dsrc_auth.compute_access_credentials_for_obu_on_td(obu_contract_ref, rnd_obe, ac_cr_key_ref, td_name=td_name, keys=self.keys)
         access_credentials_bytes = access_credentials_int.to_bytes(4, 'big')
         return access_credentials_bytes
         # except dsrc_security.TollDomainException:
@@ -825,7 +828,7 @@ def build_rse_app(beacon_name:str, aid=20):
         attr_container = efc_asn_compilation.EfcCcc.CccContainer
         compilation_name = "AXXES_CCC"
 
-    rse_app = RseDsrcL7App(pdu, beacon_name, attr_container, compilation_name)
+    rse_app = RseDsrcL7App(pdu, beacon_name, attr_container, compilation_name, load_key_store())
     rse_dsrc_l7_logger.debug("Initialized RSE DSRC L7 app!!")
     return rse_app
 

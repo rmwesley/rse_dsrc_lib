@@ -43,7 +43,8 @@ import. An unknown transaction or security norm fails at start, not mid-campaign
 runner = TransactionRunner(beacon=rse_app, keys=key_store, transactions=REGISTRY)
 result = await runner.run(profiles["TIS"], set_mmi=True)
 ```
-- `KeyStore` is injected (protocol: `master_keys(profile, efc_cm, manufacturer_id, equipment_class)`); it wraps
+- `KeyStore` (`toll_charging_security/key_store.py`: `knows_contract` and `master_keys`, by TD key and contract ref)
+  is injected into `RseDsrcL7App`; `load_key_store()` wraps
   `obu_dsrc_security` with the master-key path given as an argument.
 - `async with beacon.transaction(profile) as ctx:` sends BST (AIDs from the profile), reads the VST, and **always**
   closes (ECHO / release) and writes the transaction file on exit, also on exceptions and cancellation.
@@ -89,7 +90,8 @@ and `toll_domain_gis_zones/` (ported to `rse_beacon_proxy` as `beacon_proxy.zone
 
 ## Steps (one commit each, tests green before each)
 - [x] `TollDomainProfile` + `load_profiles`; check a config with `tools/show_td_profiles.py`.
-- [ ] `KeyStore` protocol + an `obu_dsrc_security` implementation taking the master-key path as an argument.
+- [x] `KeyStore` protocol, injected into `RseDsrcL7App`.
+- [ ] `obu_dsrc_security` reads the master keys from a path given as an argument, not at import.
 - [ ] `beacon.transaction(profile)` async context manager and `TransactionContext` (fixes the P1 cleanup bugs).
 - [ ] Port `cardme_transaction` and `tis_vl_transaction` to `(ctx, set_mmi)`; then the CCC and PISTA ones.
 - [ ] `TransactionRunner` + `TransactionResult`.

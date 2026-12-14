@@ -2,6 +2,7 @@ from Crypto.Cipher import DES
 
 import logging
 from . import tc_td_key_derivation
+from .key_store import KeyStore
 
 dsrc_auth_logger = logging.getLogger(__name__)
 
@@ -9,9 +10,9 @@ dsrc_auth_logger = logging.getLogger(__name__)
 # 2 key derivation algorithms are implemented.
 # One follows EN15509, and the other follow the TIS decimal profile.
 
-def compute_access_credentials_for_obu_on_td(device_contract_ref: str, rnd_obe:int, ac_cr_key_ref:int, td_name:str):
+def compute_access_credentials_for_obu_on_td(device_contract_ref: str, rnd_obe:int, ac_cr_key_ref:int, td_name:str, keys:KeyStore):
     # Compute the Access Key
-    access_key = tc_td_key_derivation.compute_ack_for_obu_on_td(device_contract_ref, ac_cr_key_ref, td_name)
+    access_key = tc_td_key_derivation.compute_ack_for_obu_on_td(device_contract_ref, ac_cr_key_ref, td_name, keys)
     # Compute the Access Credentials and return it
     return compute_access_credentials_with_access_key(rnd_obe, access_key)
 
@@ -111,10 +112,11 @@ def compute_authenticator_with_device_contract_ref_and_auk_ref(
         rnd_rse,
         td_name:str,
         norm:str,
+        keys:KeyStore,
         auk_ref=115,
     ) -> bytes:
     # Obtaining AuK via device_contract_ref
-    authenticator_key = tc_td_key_derivation.compute_auk_with_device_contract_ref_auk_ref_on_td(pan_bytes, device_contract_ref, td_name, norm, auk_ref)
+    authenticator_key = tc_td_key_derivation.compute_auk_with_device_contract_ref_auk_ref_on_td(pan_bytes, device_contract_ref, td_name, norm, keys, auk_ref)
 
     attr_authenticator = compute_authenticator_with_auk_value(attribute_list_bytes, rnd_rse, auk_value=authenticator_key)
     dsrc_auth_logger.info(f"[OBE AUTH] Authenticator computed by RSE (UPER hex): {attr_authenticator.hex().upper()}")

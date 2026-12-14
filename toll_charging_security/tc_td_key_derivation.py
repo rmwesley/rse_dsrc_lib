@@ -1,6 +1,7 @@
 import logging
 
 from . import tc_td_security_operations, tc_manage_toll_domains
+from .key_store import KeyStore
 
 from obu_dsrc_security.efc_security import efc_key_derivation
 from obu_dsrc_security.efc_security import en15509_3des
@@ -38,8 +39,8 @@ def get_master_key_with_key_ref_and_efc_cm_only(efc_cm:str, key_ref:str):
 
 class DsrcKeyDerivationException(ValueError):
     pass
-def compute_ack_for_obu_on_td(device_contract_ref:str, ac_cr_key_ref:int, td_name:str):
-    master_keys = tc_td_security_operations.get_master_keys_with_obu_contract_ref_on_td(device_contract_ref, td_name)
+def compute_ack_for_obu_on_td(device_contract_ref:str, ac_cr_key_ref:int, td_name:str, keys:KeyStore):
+    master_keys = keys.master_keys(td_name, device_contract_ref)
     mack_hex = master_keys['120']['mk_hex_value']
     mack_bytes = bytes.fromhex(mack_hex)
     try:
@@ -67,9 +68,9 @@ def decrypt_ack_with_efc_cm_only(efc_cm:str, access_key:bytes):
 
     return efc_key_derivation.decrypt_ack_with_mack_bytes(access_key, mack_bytes)
 
-def compute_auk_with_device_contract_ref_auk_ref_on_td(pan_8_msb: bytes, device_contract_ref: str, td_name:str, norm:str, auk_ref:int=115) -> bytes:
+def compute_auk_with_device_contract_ref_auk_ref_on_td(pan_8_msb: bytes, device_contract_ref: str, td_name:str, norm:str, keys:KeyStore, auk_ref:int=115) -> bytes:
     """Get MasterKeys on TD with td_name and compute AuK following the chosen norm!"""
-    master_hex_keyset = tc_td_security_operations.get_master_keys_with_obu_contract_ref_on_td(device_contract_ref, td_name)
+    master_hex_keyset = keys.master_keys(td_name, device_contract_ref)
     mauk_hex = master_hex_keyset[str(auk_ref)]['mk_hex_value']
     mauk_bytes = bytes.fromhex(mauk_hex)
 
