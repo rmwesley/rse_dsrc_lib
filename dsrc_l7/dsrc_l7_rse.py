@@ -486,9 +486,12 @@ class RseDsrcL7App():
             await self.send_close_transaction_echo(eid=eid)
             return {}
 
-        valid_stamp = self.verify_obe()
-        # Storing transaction files T-APDUs locally as a JSON
-        disk_transaction_persistence.add_t_apdu_data_to_transaction_data(self.transaction_uuid, self.transaction_data_filename, t_apdu_req_jval, t_apdu_rs_jval, valid_stamp)
+        valid_stamp = False
+        try:
+            valid_stamp = self.verify_obe()
+        finally:
+            # Storing transaction files T-APDUs locally as a JSON, also when the OBE check raises
+            disk_transaction_persistence.add_t_apdu_data_to_transaction_data(self.transaction_uuid, self.transaction_data_filename, t_apdu_req_jval, t_apdu_rs_jval, valid_stamp)
 
         return t_apdu_rs_jval
 
