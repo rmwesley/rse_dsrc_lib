@@ -87,19 +87,16 @@ def search_json_get_transaction_data_for_attribute_data(get_request_jval, get_re
     return {}
 
 def search_json_t_apdu_exchange_data_for_attribute_value(request_t_apdu_jval, response_t_apdu_jval, attribute_id:int):
-    if 'actionRequest' in request_t_apdu_jval:
-        action_req_jval = request_t_apdu_jval['actionRequest']
-        action_resp_jval = response_t_apdu_jval['actionResponse']
+    # (CCC names, EFC names)
+    for action_request, action_response in (('actionRequest', 'actionResponse'), ('action-request', 'action-response')):
+        if action_request in request_t_apdu_jval:
+            return search_json_action_transaction_data_for_attribute_data(
+                request_t_apdu_jval[action_request], response_t_apdu_jval[action_response], attribute_id)
 
-        attribute_value = search_json_action_transaction_data_for_attribute_data(action_req_jval, action_resp_jval, attribute_id)
-        return attribute_value
-
-    if 'getRequest' in request_t_apdu_jval:
-        get_req_jval = request_t_apdu_jval['getRequest']
-        get_resp_jval = response_t_apdu_jval['getResponse']
-
-        attribute_value = search_json_get_transaction_data_for_attribute_data(get_req_jval, get_resp_jval, attribute_id)
-        return attribute_value
+    for get_request, get_response in (('getRequest', 'getResponse'), ('get-request', 'get-response')):
+        if get_request in request_t_apdu_jval:
+            return search_json_get_transaction_data_for_attribute_data(
+                request_t_apdu_jval[get_request], response_t_apdu_jval[get_response], attribute_id)
     return {}
 
 def search_for_obu_id_value_in_t_apdu_exchange(request_t_apdu_jval, response_t_apdu_jval):

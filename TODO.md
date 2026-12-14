@@ -65,10 +65,6 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
 - [ ] **The transaction right after a BST timeout also times out** (seen on the TGBV beacon: TIS, DE, TIS, TIS gives
   ok, timeout, timeout, ok). A campaign that mixes EFC and CCC domains loses transactions. Cause unknown.
   [dsrc_l7_rse.py](dsrc_l7/dsrc_l7_rse.py), `try_to_start_bst_emission_and_await_vst`
-- [ ] **An app built with `aid=1` saves no metadata in the DB** (PAN, OBU ID, plate, GNSS). The search
-  looks for `actionRequest` / `getRequest` (CCC names), but the EFC T-APDUs are named `action-request` /
-  `get-request`. With `aid=20` it works.
-  [disk_transaction_persistence.py:90](dsrc_transactions/disk_transaction_persistence.py#L90)
 - [ ] **The persistence search raises KeyError** when an `actionRequest` does not get an `actionResponse` back,
   and when a GET has no `attrIdList` (the field is OPTIONAL).
   [disk_transaction_persistence.py:79](dsrc_transactions/disk_transaction_persistence.py#L79), [disk_transaction_persistence.py:92](dsrc_transactions/disk_transaction_persistence.py#L92)
