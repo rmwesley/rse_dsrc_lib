@@ -2,7 +2,7 @@
 This is a general RSE DSRC app package.
 It can be used as a standalone packag for DSRC testing thanks to the `main.py` module.
 But it is recommended to build a **Beacon Device Management** app on top of the DSRC package.
-So that data is centralized for multiple `rse_dsrc_app` installations.
+So that data is centralized for multiple `rse_dsrc_lib` installations.
 The local host RSE machines would thus share beaconId or other unique identifiers with the server.
 For that purpose, a unique UUIDv7 is set once the **RseDsrcL7App()** is instantiated for the first time!
 It is kept under `local_file_storage/rse_host_uuid.txt` by default (this dir is ignored by git).

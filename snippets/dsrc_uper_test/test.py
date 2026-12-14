@@ -1,5 +1,5 @@
 
-from rse_dsrc_app.dsrc_l7.dsrc_l7_uper_serialization import build_serializer
+from rse_dsrc_lib.dsrc_l7.dsrc_l7_uper_serialization import build_serializer
 
 if __name__ == "__main__":
     uper_serializer = build_serializer("AXXES_EFC")
