@@ -7,39 +7,22 @@ Run from the parent folder of the repo:
 """
 import argparse
 import asyncio
-import logging
 
 from ..dsrc_l7.dsrc_transactions import CTX_TRANSACTION_REGISTRY, TD_PROFILES
 from ..dsrc_l7.efc_application import build_efc_app
 from ..dsrc_l7.transaction_runner import TransactionRunner
 
 
-class ObeAuthOutcome(logging.Handler):
-    """Keep the result of the OBE authentication: today it is only logged, not returned."""
-    def __init__(self):
-        super().__init__()
-        self.result = 'not checked'
-
-    def emit(self, record):
-        message = record.getMessage()
-        if 'OBE is authentic' in message:
-            self.result = 'authentic'
-        elif 'Fraudulent OBE' in message:
-            self.result = 'INVALID'
+OBE_AUTH_TEXT = {True: 'authentic', False: 'INVALID', None: 'not checked'}
 
 
 async def run_all(rse_app, td_keys: list[str]):
     runner = TransactionRunner(rse_app, CTX_TRANSACTION_REGISTRY)
     for td_key in td_keys:
-        auth = ObeAuthOutcome()
-        logging.getLogger('rse_dsrc_lib.dsrc_l7.dsrc_l7_rse').addHandler(auth)
-        try:
-            result = await runner.run(TD_PROFILES[td_key])
-        finally:
-            logging.getLogger('rse_dsrc_lib.dsrc_l7.dsrc_l7_rse').removeHandler(auth)
+        result = await runner.run(TD_PROFILES[td_key])
         # The exception type only: messages can hold OBE data
         error_type = result.error.split('(')[0] if result.error else ''
-        print(f'{td_key:<12} {result.outcome:<8} {error_type:<36} OBE auth: {auth.result}', flush=True)
+        print(f'{td_key:<12} {result.outcome:<8} {error_type:<36} OBE auth: {OBE_AUTH_TEXT[result.obe_authentic]}', flush=True)
 
 
 def main():

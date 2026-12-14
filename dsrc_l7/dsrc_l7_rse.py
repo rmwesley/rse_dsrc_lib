@@ -164,13 +164,14 @@ def compute_rnd_rse_from_session_time():
     return rnd_rse_bytes_val
 
 
-def verify_obe_auth(last_vst_val, get_st_act_rs_val, rnd_rse_val, attr_container:CHOICE, keys:KeyStore, auk_ref:int):
+def verify_obe_auth(last_vst_val, get_st_act_rs_val, rnd_rse_val, attr_container:CHOICE, keys:KeyStore, auk_ref:int) -> bool|None:
+    """True: authentic, False: invalid, None: nothing to check in this response."""
     if 'responseParameter' not in get_st_act_rs_val:
         # Not a GET_STAMPED.response!!
-        return False
+        return None
     if get_st_act_rs_val['responseParameter'][0] != 'gstrs':
         # Not a GET_STAMPED.response!!
-        return False
+        return None
 
     get_stamped_rs = get_st_act_rs_val['responseParameter'][1]
 
@@ -253,6 +254,8 @@ class RseDsrcL7App():
         self.last_vst_val:dict[str, Any]|None         = None
         self.transaction_data_filename                = None
         self.transaction_uuid                         = None
+        # OBE authentication of the current transaction. None: not checked
+        self.obe_authentic:bool|None                  = None
 
         self.keys = keys
         self.efc_serializer = build_serializer('AXXES_EFC')
@@ -392,6 +395,7 @@ class RseDsrcL7App():
         # From here, no leftover transaction is left, we will create new transaction data files.
         self.transaction_data_filename = None
         self.transaction_uuid = None
+        self.obe_authentic = None
 
         # The EFC ASN.1 cannot decode the CCC attributes
         self.uper_serializer = self.ccc_serializer if CCC_AID in mand_applications else self.efc_serializer
@@ -522,16 +526,18 @@ class RseDsrcL7App():
             await self.send_close_transaction_echo(eid=eid)
             return {}
 
-        valid_stamp = False
+        valid_stamp = None
         try:
             valid_stamp = self.verify_obe()
+            if valid_stamp is not None:
+                self.obe_authentic = valid_stamp
         finally:
             # Storing transaction files T-APDUs locally as a JSON, also when the OBE check raises
-            disk_transaction_persistence.add_t_apdu_data_to_transaction_data(self.transaction_uuid, self.transaction_data_filename, t_apdu_req_jval, t_apdu_rs_jval, valid_stamp)
+            disk_transaction_persistence.add_t_apdu_data_to_transaction_data(self.transaction_uuid, self.transaction_data_filename, t_apdu_req_jval, t_apdu_rs_jval, bool(valid_stamp))
 
         return t_apdu_rs_jval
 
-    def verify_obe(self):
+    def verify_obe(self) -> bool|None:
         if self.last_rs_t_apdu_val is None:
             raise ValueError("Execute decode_t_apdu_response_uper() first, so that self.last_rs_t_apdu_val is defined!")
     
@@ -539,7 +545,7 @@ class RseDsrcL7App():
         attr_list_efc_container = efc_asn_compilation.EfcDsrcGeneric.EfcContainer
 
         if not self.last_vst_val or not get_st_act_rs_val or not self.rnd_rse_val or not attr_list_efc_container:
-            return False
+            return None
         return verify_obe_auth(self.last_vst_val, get_st_act_rs_val, self.rnd_rse_val, attr_list_efc_container, self.keys, self.requested_auk_ref)
 
     async def check_and_update_beacon_state(self):

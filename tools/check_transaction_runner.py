@@ -28,6 +28,7 @@ class FakeRseApp:
         self.fails_at = fails_at
         # Left by a previous transaction
         self.transaction_uuid = 'previous'
+        self.obe_authentic = True
         self.last_vst_val = {'obeConfiguration': {'manufacturerID': 9, 'equipmentClass': 9}, 'applications': []}
 
     @asynccontextmanager
@@ -35,6 +36,7 @@ class FakeRseApp:
         if self.fails_at == 'beacon':
             raise OSError('serial port closed')
         self.transaction_uuid = None
+        self.obe_authentic = None
         if self.fails_at == 'bst':
             raise BstTimeout
         self.last_vst_val = VST
@@ -45,7 +47,11 @@ class FakeRseApp:
 
 
 async def works(ctx, set_mmi):
-    pass
+    ctx.rse_app.obe_authentic = True
+
+
+async def finds_invalid_obe(ctx, set_mmi):
+    ctx.rse_app.obe_authentic = False
 
 
 async def fails(ctx, set_mmi):
@@ -61,23 +67,26 @@ async def waits(ctx, set_mmi):
     await asyncio.Event().wait()
 
 
-# Case, step that fails, transaction function, expected outcome, UUID, VST summary, start of the error
+# Case, step that fails, transaction function, expected outcome, UUID, VST summary, OBE authentic, start of the error
 CASES = [
-    ('ok', None, works, 'ok', 'new', SUMMARY, None),
-    ('silent by default', None, beeps, 'ok', 'new', SUMMARY, None),
-    ('no OBE', 'bst', works, 'no_obe', None, None, 'BstTimeout'),
-    ('no known contract', 'contract', works, 'aborted', 'new', SUMMARY_WITHOUT_CONTRACT, 'NoValidObeEfcmFoundInVst'),
-    ('function fails', None, fails, 'error', 'new', SUMMARY, 'ValueError'),
-    ('beacon fails before the BST', 'beacon', works, 'error', None, None, 'OSError'),
+    ('ok', None, works, 'ok', 'new', SUMMARY, True, None),
+    ('invalid OBE', None, finds_invalid_obe, 'ok', 'new', SUMMARY, False, None),
+    ('silent by default', None, beeps, 'ok', 'new', SUMMARY, None, None),
+    ('no OBE', 'bst', works, 'no_obe', None, None, None, 'BstTimeout'),
+    ('no known contract', 'contract', works, 'aborted', 'new', SUMMARY_WITHOUT_CONTRACT, None,
+     'NoValidObeEfcmFoundInVst'),
+    ('function fails', None, fails, 'error', 'new', SUMMARY, None, 'ValueError'),
+    ('beacon fails before the BST', 'beacon', works, 'error', None, None, None, 'OSError'),
 ]
 
 
 async def run_cases() -> bool:
     all_ok = True
-    for name, fails_at, func, outcome, uuid, vst, error in CASES:
+    for name, fails_at, func, outcome, uuid, vst, authentic, error in CASES:
         result = await TransactionRunner(FakeRseApp(fails_at), {'test_transaction': func}).run(PROFILE)
         error_ok = result.error is None if error is None else (result.error or '').startswith(error)
-        ok = (result.outcome, result.uuid, result.vst) == (outcome, uuid, vst) and error_ok
+        found = (result.outcome, result.uuid, result.vst, result.obe_authentic)
+        ok = found == (outcome, uuid, vst, authentic) and error_ok
         all_ok = all_ok and ok
         print(f'{"PASS" if ok else "FAIL"}  {name:<28} {"" if ok else result}')
 

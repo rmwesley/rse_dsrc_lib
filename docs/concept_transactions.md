@@ -51,10 +51,11 @@ result = await runner.run(profiles["TIS"])      # set_mmi=True to make the OBE b
 - Transaction functions get `ctx` (RSE app, profile, VST, EID), never a module global:
   `async def cardme(ctx: TransactionContext, set_mmi: bool) -> None`.
 - `TransactionResult` (`dsrc_l7/transaction_runner.py`): td, transaction, outcome (`ok`, `no_obe` for a BST timeout,
-  `aborted`, `error`), uuid, VST summary (manufacturer/class, raw obeStatus, EFC-CM) and error text. `run()` does not
-  raise, except on a cancellation or an unknown transaction name.
-- Still missing in the result: the OBE authentication (an `ok` transaction can have an invalid authenticator),
-  `battery_low` (its bit depends on the ISO 14906 edition) and `td_decision` (who chose the TD, with `Campaign`).
+  `aborted`, `error`), uuid, VST summary (manufacturer/class, raw obeStatus, EFC-CM), `obe_authentic` and
+  error text. `run()` does not raise, except on a cancellation or an unknown transaction name.
+- `obe_authentic`: `True`, `False` or `None` (not checked). An `ok` transaction can have an invalid OBE.
+- Still missing in the result: `battery_low` (its bit depends on the ISO 14906 edition) and `td_decision` (who chose
+  the TD, with `Campaign`).
 
 ### TdSchedule and TollDomainSource
 The TD is chosen **before** the BST: the BST's AIDs and the keys depend on it. A schedule is asked once per

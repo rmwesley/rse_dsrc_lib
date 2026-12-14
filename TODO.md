@@ -91,8 +91,8 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
 - [ ] **The BST `time` is off by the UTC offset.** `datetime.utcnow().timestamp()` treats the naive UTC datetime as
   local time. `check` ISO 14906 BST `time` (UNIX seconds, UTC). [dsrc_l7_rse.py:382](dsrc_l7/dsrc_l7_rse.py#L382)
 - [ ] **`SKIP_CONTRACT_DSRC_AUTH` does not work as intended.** It is a module global, but `main.py` sets it as an
-  instance attribute that nothing reads. When it is `True`, `verify_obe_auth` returns `None`, so `authResult`
-  becomes NULL. [dsrc_l7_rse.py:196](dsrc_l7/dsrc_l7_rse.py#L196), [main.py:66](main.py#L66)
+  instance attribute that nothing reads. When it is `True`, `verify_obe_auth` returns `None` (not
+  checked). [dsrc_l7_rse.py:196](dsrc_l7/dsrc_l7_rse.py#L196), [main.py:66](main.py#L66)
 - [ ] **`verify_obe_auth` assumes the PAN is in `attributeList[0]`.** It fails when attribute 32 is not first.
   [dsrc_l7_rse.py:191](dsrc_l7/dsrc_l7_rse.py#L191)
 - [ ] **The RndRSE timestamp can be inconsistent.** Six separate `utcnow()` calls can straddle a minute boundary.
@@ -195,8 +195,8 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
 - [ ] No-op statement `self.bac_l7_driver.last_t_apdu_response_datagram`. [dsrc_l7_rse.py:458](dsrc_l7/dsrc_l7_rse.py#L458)
 - [ ] The `except UnclosedTransactionException` around decoding can never trigger, and `t_apdu_val[1]` is wrong for
   dict values. [dsrc_l7_rse.py:472-478](dsrc_l7/dsrc_l7_rse.py#L472-L478)
-- [ ] `verify_obe` stores `False` for responses that are not stamped. `None` ("not applicable") would be clearer in
-  the JSON file. [dsrc_l7_rse.py:493](dsrc_l7/dsrc_l7_rse.py#L493)
+- [ ] `authResult` in the DB is `False` for an invalid OBE and for one that was not checked.
+  `TransactionResult.obe_authentic` tells them apart.
 - [ ] The log in `send_close_transaction_echo` says "SET_MMI". [dsrc_l7_rse.py:795](dsrc_l7/dsrc_l7_rse.py#L795)
 - [ ] The `decode_jval` return type says `dict`, but it returns a tuple. [dsrc_l7_uper_serialization.py:77](dsrc_l7/dsrc_l7_uper_serialization.py#L77)
 - [ ] `bytes.join(first_char, [second_char])` logs the wrong bytes. [bac_l2_host2beacon.py:375](bac_l2/bac_l2_host2beacon.py#L375)

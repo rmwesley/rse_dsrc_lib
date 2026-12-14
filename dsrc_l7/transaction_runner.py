@@ -33,6 +33,7 @@ class TransactionResult:
     outcome: Outcome
     uuid: str | None        # None when there is no transaction file (no VST received)
     vst: VstSummary | None
+    obe_authentic: bool | None  # None: not checked. False does not change the outcome
     error: str | None       # Exception type and message. Can hold OBE data: do not publish it
 
 
@@ -68,12 +69,13 @@ class TransactionRunner:
             logger.exception(f'Transaction failed in TD ({profile.key})')
             outcome, error = 'error', repr(exc)
 
-        # A failure before the BST leaves the UUID and the VST of the previous transaction in rse_app
+        # A failure before the BST leaves the data of the previous transaction in rse_app
         uuid = self.rse_app.transaction_uuid
         if uuid == previous_uuid:
             uuid = None
         vst = summarize_vst(self.rse_app.last_vst_val, eid) if uuid else None
-        return TransactionResult(profile.key, profile.transaction, outcome, uuid, vst, error)
+        obe_authentic = self.rse_app.obe_authentic if uuid else None
+        return TransactionResult(profile.key, profile.transaction, outcome, uuid, vst, obe_authentic, error)
 
 
 def summarize_vst(vst: dict, eid: int | None) -> VstSummary:
