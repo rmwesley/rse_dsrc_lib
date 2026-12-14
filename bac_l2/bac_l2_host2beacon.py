@@ -274,8 +274,11 @@ class BacHost():
         received_char = b''
         while len(received_char) != 1:
             received_char = self.read_with_timeout(1, timeout_delay=unblock_delay)
-            bac_serial_wrapper_logger.info(f'No transfer request received from destination in {unblock_delay} seconds...')
-            if not received_char and response_timeout is not None and time.monotonic() - start > response_timeout:
+            if received_char:
+                # Answer now: a cancellation during a sleep here would lose the message of the beacon
+                break
+            bac_serial_wrapper_logger.debug(f'No transfer request received from destination in {unblock_delay} seconds...')
+            if response_timeout is not None and time.monotonic() - start > response_timeout:
                 raise BacL2Exception(f'No response from beacon after {response_timeout} seconds!!')
             # Sleep this process so other async tasks can be executed!
             await asyncio.sleep(0.1)

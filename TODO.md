@@ -50,9 +50,6 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
   [dsrc_l7_rse.py:595-643](dsrc_l7/dsrc_l7_rse.py#L595-L643)
 
 ### BAC L2 (serial)
-- [ ] **Every response waits an extra 100 ms.** `_wait_for_transfer_req_from_dest` sleeps 0.1 s after every read,
-  including successful ones. It also logs "No transfer request received" at INFO every time.
-  [bac_l2_host2beacon.py:263-267](bac_l2/bac_l2_host2beacon.py#L263-L267)
 - [ ] **A read timeout raises IndexError.** `read(1)` returns `b''`, and the code then reads `current_char[0]`.
   The 128-byte cap also truncates long frames silently (118 B of payload plus DLE escapes can exceed it).
   [bac_l2_host2beacon.py:397-400](bac_l2/bac_l2_host2beacon.py#L397-L400)
