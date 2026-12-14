@@ -82,7 +82,9 @@ async for result in campaign.run(stop):     # one TransactionResult per transact
 ```
 - Stops between transactions when `stop` is set, also during the pause; cancellation is safe because the runner always closes.
 - A TD the schedule returns that has no profile gives an `error` result and the campaign goes on.
-- Not done yet: the per-loop CSV (identifiers only), as in the roadmap.
+- `CampaignLog(folder, loop_size)` writes one CSV file per campaign, one row per transaction, identifiers only. The
+  caller writes each result: `log.write(result)`. Still missing: `battery_low` (its bit depends on the ISO 14906
+  edition).
 
 ## What goes away
 `tc_default_td_value_handler.py`, `settings/default_td.txt`, `set_toll_domain` / `reset_toll_domain` /
@@ -105,6 +107,6 @@ and `toll_domain_gis_zones/` (ported to `rse_beacon_proxy` as `beacon_proxy.zone
 - [x] `TollDomainSource` and `TdSchedule` (`dsrc_l7/td_schedules.py`); check them with `tools/check_td_schedules.py`.
 - [x] `Campaign` (`dsrc_l7/campaign.py`); check it without a beacon with `tools/check_campaign.py`, and on a beacon with
   `tools/run_campaign.py`.
-- [ ] Per-loop CSV of a campaign.
+- [x] Per-loop CSV of a campaign (`dsrc_l7/campaign_log.py`); check it with `tools/check_campaign_log.py`.
 - [x] `main.py` uses `Campaign`.
 - [ ] The apps use `Campaign`; delete what "What goes away" lists.

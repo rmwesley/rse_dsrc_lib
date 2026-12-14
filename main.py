@@ -10,10 +10,12 @@ import logging
 import sys
 
 from rse_dsrc_lib.dsrc_l7.campaign import Campaign
+from rse_dsrc_lib.dsrc_l7.campaign_log import CampaignLog
 from rse_dsrc_lib.dsrc_l7.dsrc_l7_rse import build_and_init_rse_app
 from rse_dsrc_lib.dsrc_l7.dsrc_transactions import CTX_TRANSACTION_REGISTRY, TD_PROFILES
 from rse_dsrc_lib.dsrc_l7.td_schedules import Cycle
 from rse_dsrc_lib.dsrc_l7.transaction_runner import TransactionRunner
+from rse_dsrc_lib.globals import CAMPAIGN_LOG_DIR
 
 root_logger = logging.getLogger()
 
@@ -70,10 +72,13 @@ SET_MMI = False     # True: the OBE beeps at the end of each transaction
 async def run(runner:TransactionRunner, td_list:list[str]):
     campaign = Campaign(runner, Cycle(td_list), TD_PROFILES, pause_s=PAUSE_S, set_mmi=SET_MMI)
     stop = asyncio.Event()
-    async for result in campaign.run(stop):
-        print(f'{result.td}: {result.outcome}, OBE authentic: {result.obe_authentic}', flush=True)
-        if len(td_list) == 1:
-            stop.set()
+    with CampaignLog(CAMPAIGN_LOG_DIR, loop_size=len(td_list)) as log:
+        print(f'Results in {log.path}')
+        async for result in campaign.run(stop):
+            log.write(result)
+            print(f'{result.td}: {result.outcome}, OBE authentic: {result.obe_authentic}', flush=True)
+            if len(td_list) == 1:
+                stop.set()
 
 
 # Main execution

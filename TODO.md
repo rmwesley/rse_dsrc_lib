@@ -235,7 +235,7 @@ Design and steps: [docs/concept_transactions.md](docs/concept_transactions.md). 
 and `default_td.txt`.
 - [ ] `TransactionRunner` runs a TD profile. Also let it run explicit settings (type, attributeIds, security level,
       AIDs).
-- [ ] `Campaign` writes a per-loop CSV (identifiers only).
+- [ ] Add `battery_low` to `TransactionResult` and to the campaign CSV. `check` the bit in each ISO 14906 edition.
 - [ ] Remove the GPS/zone code (`fastapi_apps/rse_gps_sync_app.py`, `toll_domain_gis_zones/`): the TD from a
       position is decided in `rse_beacon_proxy` (`beacon_proxy.zones`) and handed over through `TollDomainSource`.
 
