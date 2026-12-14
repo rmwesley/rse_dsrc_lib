@@ -250,8 +250,8 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
 ### Shared transaction service (used by both the API and the GUI)
 Design and steps: [docs/concept_transactions.md](docs/concept_transactions.md). It replaces the global current TD,
 `default_td.txt` and the three `EfcLoop` loops.
-- [ ] `TransactionRunner`: runs one transaction by TD name, or with explicit settings (type, attributeIds,
-      security level, AIDs, SET_MMI). It returns a result object, not only log lines.
+- [ ] `TransactionRunner` runs a TD profile. Also let it run explicit settings (type, attributeIds, security level,
+      AIDs).
 - [ ] `Campaign`: loops on a `TdSchedule` (fixed TD, TD list, or a `TollDomainSource` such as the Beacon Proxy's
       geolocated `ProxyTdSource`), can be stopped, and emits one event per transaction. It writes the per-loop
       CSV (identifiers only).

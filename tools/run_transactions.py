@@ -9,8 +9,9 @@ import argparse
 import asyncio
 import logging
 
-from ..dsrc_l7.dsrc_transactions import TD_PROFILES, AbortedTransaction, tc_single_transaction
+from ..dsrc_l7.dsrc_transactions import CTX_TRANSACTION_REGISTRY, TD_PROFILES
 from ..dsrc_l7.efc_application import build_efc_app
+from ..dsrc_l7.transaction_runner import TransactionRunner
 
 
 class ObeAuthOutcome(logging.Handler):
@@ -28,20 +29,17 @@ class ObeAuthOutcome(logging.Handler):
 
 
 async def run_all(rse_app, td_keys: list[str]):
+    runner = TransactionRunner(rse_app, CTX_TRANSACTION_REGISTRY)
     for td_key in td_keys:
         auth = ObeAuthOutcome()
         logging.getLogger('rse_dsrc_lib.dsrc_l7.dsrc_l7_rse').addHandler(auth)
         try:
-            await tc_single_transaction(rse_app, set_mmi=False, td_name=td_key)
-            outcome = 'ok'
-        except AbortedTransaction:
-            outcome = 'aborted (no known EFC-CM)'
-        except Exception as exc:
-            # The type only: messages can hold OBE data
-            outcome = f'error {type(exc).__name__}'
+            result = await runner.run(TD_PROFILES[td_key])
         finally:
             logging.getLogger('rse_dsrc_lib.dsrc_l7.dsrc_l7_rse').removeHandler(auth)
-        print(f'{td_key:<12} {outcome:<45} OBE auth: {auth.result}', flush=True)
+        # The exception type only: messages can hold OBE data
+        error_type = result.error.split('(')[0] if result.error else ''
+        print(f'{td_key:<12} {result.outcome:<8} {error_type:<36} OBE auth: {auth.result}', flush=True)
 
 
 def main():

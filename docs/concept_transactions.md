@@ -40,8 +40,8 @@ import. An unknown transaction or security norm fails at start, not mid-campaign
 
 ### TransactionRunner and TransactionContext
 ```python
-runner = TransactionRunner(beacon=rse_app, keys=key_store, transactions=REGISTRY)
-result = await runner.run(profiles["TIS"], set_mmi=True)
+runner = TransactionRunner(rse_app, CTX_TRANSACTION_REGISTRY)
+result = await runner.run(profiles["TIS"])      # set_mmi=True to make the OBE beep
 ```
 - `KeyStore` (`toll_charging_security/key_store.py`: `knows_contract` and `master_keys`, by TD key and contract ref)
   is injected into `RseDsrcL7App`; `load_key_store()` wraps
@@ -50,8 +50,11 @@ result = await runner.run(profiles["TIS"], set_mmi=True)
   closes (ECHO / release) and writes the transaction file on exit, also on exceptions and cancellation.
 - Transaction functions get `ctx` (RSE app, profile, VST, EID), never a module global:
   `async def cardme(ctx: TransactionContext, set_mmi: bool) -> None`.
-- `TransactionResult`: uuid, td, transaction, outcome (`ok`, `no_obe` for a BST timeout, `aborted`, `error`), VST
-  summary (EFC-CM, manufacturer/class, obeStatus, battery_low), error text, and `td_decision` (who chose the TD).
+- `TransactionResult` (`dsrc_l7/transaction_runner.py`): td, transaction, outcome (`ok`, `no_obe` for a BST timeout,
+  `aborted`, `error`), uuid, VST summary (manufacturer/class, raw obeStatus, EFC-CM) and error text. `run()` does not
+  raise, except on a cancellation or an unknown transaction name.
+- Still missing in the result: the OBE authentication (an `ok` transaction can have an invalid authenticator),
+  `battery_low` (its bit depends on the ISO 14906 edition) and `td_decision` (who chose the TD, with `Campaign`).
 
 ### TdSchedule and TollDomainSource
 The TD is chosen **before** the BST: the BST's AIDs and the keys depend on it. A schedule is asked once per
@@ -99,6 +102,7 @@ and `toll_domain_gis_zones/` (ported to `rse_beacon_proxy` as `beacon_proxy.zone
 - [x] Port the CCC ones.
 - [ ] Port or drop `kapsch_system_element_transaction` (EID 0, no contract, used by no TD), then delete
   `@dsrc_transaction` and the old path in `tc_single_transaction`.
-- [ ] `TransactionRunner` + `TransactionResult`.
+- [x] `TransactionRunner` + `TransactionResult`; check the outcomes without a beacon with
+  `tools/check_transaction_runner.py`, and on a beacon with `tools/run_transactions.py`.
 - [ ] `TollDomainSource`, `TdSchedule` (`FixedTd`, `Cycle`, `FromSource`, `Interleave`) and `Campaign`.
 - [ ] `main.py` and the apps use `Campaign`; delete what "What goes away" lists.
