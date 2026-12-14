@@ -373,7 +373,12 @@ class RseDsrcL7App():
 
         await self.check_and_update_beacon_state()
 
+        # Close any previous leftover transaction and log it to its file.
         await self.close_if_open()
+
+        # From here, no leftover transaction is left, we will create new transaction data files.
+        self.transaction_data_filename = None
+        self.transaction_uuid = None
 
         mand_applications = [{'aid': mandatory_aid} for mandatory_aid in mand_applications]
         bst_value = {

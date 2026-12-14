@@ -69,9 +69,6 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
   message anyway. [bac_l2_host2beacon.py:188-189](bac_l2/bac_l2_host2beacon.py#L188-L189)
 
 ### Transaction flow and persistence
-- [ ] **The leftover-close ECHO goes into the previous transaction's file.** `transaction_data_filename` still
-  points to the old transaction when `send_close_transaction_echo` runs.
-  [dsrc_l7_rse.py:326-328](dsrc_l7/dsrc_l7_rse.py#L326-L328)
 - [ ] **Transactions started without `tc_single_transaction` are not closed on an exception**:
   `EfcApp.execute_transaction` and `EfcLoop.loop_transactions`. The next transaction closes them.
   [efc_application.py:24](dsrc_l7/efc_application.py#L24)
