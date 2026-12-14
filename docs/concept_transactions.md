@@ -26,14 +26,16 @@ Apps (`rse_beacon_proxy`, the test GUI) are written against this design already.
 ```python
 @dataclass(frozen=True)
 class TollDomainProfile:
-    name: str                       # "TIS", "TIS_VL", "VIA-T2", "EasyGo", ...
-    transaction: str                # registered transaction name, e.g. "cardme", "tis_vl", "pista"
+    key: str                        # config key: "TIS", "TIS_VL", "VIA-T2", "EasyGo", ...
+    label: str                      # short name for display, may be empty
+    name: str                       # detailed name for display, may be empty
+    transaction: str                # registered transaction name, e.g. "cardme_transaction"
     security_norm: str              # "EN15509" | "TIS_decimal"
     security_level: int             # 0 | 1
     mand_applications: tuple[int, ...]
-    keys_by_efc_cm_only: bool = False   # today: try_looking_up_master_keys_for_other_obes_with_same_efc_cm
 ```
-`load_profiles(config: dict) -> dict[str, TollDomainProfile]` replaces `td_transaction_config.json` reads at
+`load_profiles(config, transactions) -> dict[str, TollDomainProfile]` (by key; `transactions` = the registered
+names) lives in `toll_charging_security/td_profiles.py`. It replaces the `td_transaction_config.json` reads at
 import. An unknown transaction or security norm fails at start, not mid-campaign.
 
 ### TransactionRunner and TransactionContext
@@ -86,7 +88,7 @@ async for result in campaign.run(stop):     # one TransactionResult per transact
 and `toll_domain_gis_zones/` (ported to `rse_beacon_proxy` as `beacon_proxy.zones`).
 
 ## Steps (one commit each, tests green before each)
-- [ ] `TollDomainProfile` + `load_profiles`, with tests on the current `td_transaction_config.json`.
+- [x] `TollDomainProfile` + `load_profiles`; check a config with `tools/show_td_profiles.py`.
 - [ ] `KeyStore` protocol + an `obu_dsrc_security` implementation taking the master-key path as an argument.
 - [ ] `beacon.transaction(profile)` async context manager and `TransactionContext` (fixes the P1 cleanup bugs).
 - [ ] Port `cardme_transaction` and `tis_vl_transaction` to `(ctx, set_mmi)`; then the CCC and PISTA ones.
