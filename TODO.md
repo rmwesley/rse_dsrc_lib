@@ -53,6 +53,7 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
 - [ ] **Serial timeouts are set on the wrong object.** The code sets `self.timeout` on `BacHost`, not
   `self.serial.timeout`. As a result, the first ENQ read can block forever (pyserial default `timeout=None`), and
   `serial_rx_unblock_delay` is never applied.
+  Seen twice on the TGBV beacon on 2026-12-14: a run hangs without an error (probably this, `check`).
   [bac_l2_host2beacon.py:225](bac_l2/bac_l2_host2beacon.py#L225), [bac_l2_host2beacon.py:249](bac_l2/bac_l2_host2beacon.py#L249)
 - [ ] **Every response waits an extra 100 ms.** `_wait_for_transfer_req_from_dest` sleeps 0.1 s after every read,
   including successful ones. It also logs "No transfer request received" at INFO every time.
@@ -70,8 +71,15 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
 
 ### Transaction flow and persistence
 - [ ] **Transactions started without `tc_single_transaction` are not closed on an exception**:
-  `EfcApp.execute_transaction` and `EfcLoop.loop_transactions`. The next transaction closes them.
-  [efc_application.py:24](dsrc_l7/efc_application.py#L24)
+  `EfcApp.execute_transaction` and `EfcLoop.loop_transactions`. The next transaction closes them. Port them to
+  `rse_app.transaction(profile)`. [efc_application.py:24](dsrc_l7/efc_application.py#L24)
+- [ ] **The transaction right after a BST timeout also times out** (seen on the TGBV beacon: TIS, DE, TIS, TIS gives
+  ok, timeout, timeout, ok). A campaign that mixes EFC and CCC domains loses transactions. Cause unknown.
+  [dsrc_l7_rse.py](dsrc_l7/dsrc_l7_rse.py), `try_to_start_bst_emission_and_await_vst`
+- [ ] **An app built with `aid=1` saves no metadata in the DB** (PAN, OBU ID, plate, GNSS). The search
+  looks for `actionRequest` / `getRequest` (CCC names), but the EFC T-APDUs are named `action-request` /
+  `get-request`. With `aid=20` it works.
+  [disk_transaction_persistence.py:90](dsrc_transactions/disk_transaction_persistence.py#L90)
 - [ ] **The persistence search raises KeyError** when an `actionRequest` does not get an `actionResponse` back,
   and when a GET has no `attrIdList` (the field is OPTIONAL).
   [disk_transaction_persistence.py:79](dsrc_transactions/disk_transaction_persistence.py#L79), [disk_transaction_persistence.py:92](dsrc_transactions/disk_transaction_persistence.py#L92)

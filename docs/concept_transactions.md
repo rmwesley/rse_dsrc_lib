@@ -46,9 +46,9 @@ result = await runner.run(profiles["TIS"], set_mmi=True)
 - `KeyStore` (`toll_charging_security/key_store.py`: `knows_contract` and `master_keys`, by TD key and contract ref)
   is injected into `RseDsrcL7App`; `load_key_store()` wraps
   `obu_dsrc_security` with the master-key path given as an argument.
-- `async with beacon.transaction(profile) as ctx:` sends BST (AIDs from the profile), reads the VST, and **always**
+- `async with rse_app.transaction(profile) as ctx:` sends BST (AIDs from the profile), reads the VST, and **always**
   closes (ECHO / release) and writes the transaction file on exit, also on exceptions and cancellation.
-- Transaction functions get `ctx` (profile, keys, VST, EID), never a module global:
+- Transaction functions get `ctx` (RSE app, profile, VST, EID), never a module global:
   `async def cardme(ctx: TransactionContext, set_mmi: bool) -> None`.
 - `TransactionResult`: uuid, td, transaction, outcome (`ok`, `no_obe` for a BST timeout, `aborted`, `error`), VST
   summary (EFC-CM, manufacturer/class, obeStatus, battery_low), error text, and `td_decision` (who chose the TD).
@@ -92,7 +92,8 @@ and `toll_domain_gis_zones/` (ported to `rse_beacon_proxy` as `beacon_proxy.zone
 - [x] `TollDomainProfile` + `load_profiles`; check a config with `tools/show_td_profiles.py`.
 - [x] `KeyStore` protocol, injected into `RseDsrcL7App`.
 - [ ] `obu_dsrc_security` reads the master keys from a path given as an argument, not at import.
-- [ ] `beacon.transaction(profile)` async context manager and `TransactionContext` (fixes the P1 cleanup bugs).
+- [x] `rse_app.transaction(profile)` async context manager and `TransactionContext`; check it on a beacon with
+  `tools/check_transaction_close.py`. `tc_single_transaction` has the same guard until every function is ported.
 - [ ] Port `cardme_transaction` and `tis_vl_transaction` to `(ctx, set_mmi)`; then the CCC and PISTA ones.
 - [ ] `TransactionRunner` + `TransactionResult`.
 - [ ] `TollDomainSource`, `TdSchedule` (`FixedTd`, `Cycle`, `FromSource`, `Interleave`) and `Campaign`.

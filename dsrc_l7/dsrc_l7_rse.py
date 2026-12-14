@@ -1,5 +1,7 @@
 import sys
 
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from datetime import datetime
 import json
 import logging
@@ -15,8 +17,9 @@ from custom_its_decoders import custom_its_per_decoders
 
 from ..globals import LOG_DIR, RSE_HOST_UUID_PATH, SETTINGS_DIR
 from ..bac_l7 import ops1955_bac_l7, pertel_bac_l7, tgbv_bac_l7
-from ..toll_charging_security import tc_dsrc_auth, tc_manage_toll_domains
+from ..toll_charging_security import tc_dsrc_auth, tc_dsrc_contracts, tc_manage_toll_domains
 from ..toll_charging_security.key_store import KeyStore, load_key_store
+from ..toll_charging_security.td_profiles import TollDomainProfile
 from ..dsrc_transactions import disk_transaction_persistence
 from .dsrc_l7_uper_serialization import build_serializer
 
@@ -221,6 +224,14 @@ class CommandRefused(Exception): ...
 
 class TApduResponseDecodeError(Exception):...
 
+@dataclass(frozen=True)
+class TransactionContext:
+    """What a transaction function needs, see RseDsrcL7App.transaction()."""
+    rse_app: 'RseDsrcL7App'
+    profile: TollDomainProfile
+    vst: dict[str, Any]
+    eid: int                    # Application of the VST with a contract known in the TD
+
 class RseDsrcL7App():
     def __init__(self,
             pdu:int|None,
@@ -424,6 +435,18 @@ class RseDsrcL7App():
             await self.send_close_transaction_echo()
         except Exception as exc:
             rse_dsrc_l7_logger.error(f'Could not close the transaction: {exc!r}')
+
+    @asynccontextmanager
+    async def transaction(self, profile:TollDomainProfile) -> typing.AsyncGenerator[TransactionContext, None]:
+        """Open a transaction in the TD of the profile, and always close it: normal end, exception or cancellation."""
+        # The OBE auth and the transaction files still read the TD from this global
+        tc_manage_toll_domains.set_toll_domain(profile.key)
+        try:
+            _, (_, vst) = await self.initialize_transaction(mand_applications=profile.mand_applications)
+            eid = tc_dsrc_contracts.get_eid_in_vst_with_valid_contract_in_td(vst, profile.key, self.keys)
+            yield TransactionContext(self, profile, vst, eid)
+        finally:
+            await self.close_if_open()
 
     async def init_and_close_transaction_with_cb(
             self,
