@@ -1,5 +1,5 @@
 import json
-from . import pertel_bac_l7
+from . import beacon_status, pertel_bac_l7
 
 from ..globals import SETTINGS_DIR
 
@@ -19,6 +19,11 @@ class Ops1955BacL7(pertel_bac_l7.PertelBacL7):
         super().__init__("OPS1955", *args, **kwargs)
 
         self.bac_l2_config = load_bac_l2_settings("OPS1955")
+
+    async def read_version_and_config(self) -> beacon_status.VersionAndConfig:
+        """DDE_CONFIG 16h, Kapsch layout (Bed-47000000325-04 p.122-123). Table 106 says all modes, section 2.2.3 says
+        Stopped or Maintenance only: send it in Stopped mode."""
+        return beacon_status.decode_version_and_config_ops1955(await self.send_command(bytes([0x16])))
 
     async def kapsch_set_config_from_settings(self):
         # STOP the beacon first!!

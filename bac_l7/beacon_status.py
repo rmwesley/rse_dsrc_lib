@@ -20,6 +20,7 @@ RETURN_CODES = {
 MODES = {0x00: 'stopped', 0x01: 'transparent', 0x03: 'maintenance'}       # p.36
 FREQUENCIES = {1: 'F1 5.7975 GHz', 2: 'F2 5.8025 GHz', 3: 'F3 5.8075 GHz', 4: 'F4 5.8125 GHz'}    # p.44, p.55
 BAC_SPEEDS = {3: 9600, 4: 19200, 5: 38400, 6: 57600, 7: 115200, 8: 230400}    # p.44-45
+KAPSCH_BAC_SPEEDS = {0: 1200, 1: 2400, 2: 4800, 3: 9600, 4: 19200, 5: 38400, 6: 57600, 7: 115200}  # Bed-...-04 p.123
 
 
 def return_text(code: int) -> str:
@@ -105,6 +106,29 @@ def decode_version_and_config(reply: bytes) -> VersionAndConfig:
         ac_timeout_retries=word(12),
         frequency=FREQUENCIES.get(rest[14], f'unknown {rest[14]:02X}h'),
         bac_speed_baud=BAC_SPEEDS.get(word(15)),
+    )
+
+
+def decode_version_and_config_ops1955(reply: bytes) -> VersionAndConfig:
+    """Kapsch OPS1955 DDE_CONFIG 16h (Bed-47000000325-04 p.122-123): version, 12 unused, channel 1, baud rate 2,
+    13 unused. Not the TGB layout: no BeaconID and no BST period, and the channel sits 2 bytes earlier."""
+    _check(reply, 0x16, 2)
+    if reply[1] != 0x00:
+        return VersionAndConfig(reply[1], None, None, None, None, None, None)
+    end = reply.index(0, 2)
+    rest = reply[end + 1:]
+    if len(rest) < 15:
+        raise ValueError(f'16h reply too short after the version: {len(rest)} bytes')
+    # "0000h-0007h": the byte order is not stated either; both orders agree when the high byte is 00h
+    baud_code = max(rest[13], rest[14])
+    return VersionAndConfig(
+        return_code=0x00,
+        version=reply[2:end].decode('latin-1'),
+        beacon_id=None,
+        bst_period_ms=None,
+        ac_timeout_retries=None,
+        frequency=FREQUENCIES.get(rest[12], f'unknown {rest[12]:02X}h'),
+        bac_speed_baud=KAPSCH_BAC_SPEEDS.get(baud_code),
     )
 
 

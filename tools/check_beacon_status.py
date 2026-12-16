@@ -1,14 +1,17 @@
-"""Check the decoders of the beacon's status replies on bytes built from Ind2A. Needs no beacon.
+"""Check the decoders of the beacon's status replies on bytes built from Ind2A and the Kapsch BAC tables.
+Needs no beacon.
 
 Run from the parent folder of the repo:
     python -m rse_dsrc_lib.tools.check_beacon_status
 """
 import asyncio
 import sys
+from dataclasses import astuple
 
 from ..bac_l7.tgbv_bac_l7 import TgbvBacL7
 from ..bac_l7.beacon_status import (
-    Counters, decode_beacon_id, decode_counters, decode_supervision, decode_version_and_config, return_text,
+    Counters, decode_beacon_id, decode_counters, decode_supervision, decode_version_and_config,
+    decode_version_and_config_ops1955, return_text,
 )
 
 COUNTERS = (bytes([0x02]) + bytes(10)                              # last-OBE counters, not kept
@@ -17,6 +20,9 @@ VERSION_REPLY = (bytes([0x16, 0x00]) + b'TGBV#V1.2#FPGA 3\x00'
                  + bytes.fromhex('0007 00000001') + bytes(4)       # BeaconID, reserved
                  + (5).to_bytes(2, 'little') + (2).to_bytes(2, 'little') + bytes([0x03])
                  + (7).to_bytes(2, 'little') + bytes(11))
+# Bed-47000000325-04 p.122-123: version, 12 unused, channel, baud rate 0007h, 13 unused
+OPS_VERSION_REPLY = (bytes([0x16, 0x00]) + b'Kapsch TrafficCom AG - Layer7 - version 04.00.00\x00'
+                     + bytes(12) + bytes([0x02]) + bytes([0x00, 0x07]) + bytes(13))
 
 
 REPLIES = {0x01: bytes([0x01, 0x00, 0x01, 0x01]), 0x02: COUNTERS, 0x16: VERSION_REPLY,
@@ -59,6 +65,8 @@ def main() -> bool:
         '16h refused in transparent mode': decode_version_and_config(bytes([0x16, 0x01])).version is None,
         '54h BeaconID': decode_beacon_id(bytes([0x54, 0x00, 0x01]) + bytes.fromhex('0007000000AB')) == (0, '0007000000AB'),
         '8Xh version error': return_text(0x83) == 'wrong version of command 3h',
+        'OPS1955 16h, Kapsch layout': astuple(decode_version_and_config_ops1955(OPS_VERSION_REPLY)) == (
+            0, 'Kapsch TrafficCom AG - Layer7 - version 04.00.00', None, None, None, 'F2 5.8025 GHz', 115200),
     }
     try:
         decode_counters(bytes([0x01]) + bytes(28))
