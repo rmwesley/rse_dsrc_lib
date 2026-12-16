@@ -7,6 +7,7 @@ import logging
 from enum import Enum
 
 from ..bac_l2 import bac_l2_host2beacon
+from . import beacon_status
 from ..globals import LOG_DIR
 
 pertel_bac_l7_logger = logging.getLogger(__name__)
@@ -119,6 +120,18 @@ class PertelBacL7(bac_l2_host2beacon.BacHost):
         return response_content
     def get_beacon_state(self) -> bytes:
         return self.beacon_state
+
+    async def read_supervision(self) -> beacon_status.Supervision:
+        """01h, any mode: return code, mode, transaction in progress (Ind2A p.37)."""
+        return beacon_status.decode_supervision(await self.send_command(bytes([0x01])))
+
+    async def read_counters(self) -> beacon_status.Counters:
+        """02h, any mode: DSRC L2 totals and reception quality since power-on (Ind2A p.38)."""
+        return beacon_status.decode_counters(await self.send_command(bytes([0x02])))
+
+    async def read_version_and_config(self) -> beacon_status.VersionAndConfig:
+        """16h, no data. Accepted in Stopped or Maintenance mode only, refused (01h) in Transparent (Ind2A p.45)."""
+        return beacon_status.decode_version_and_config(await self.send_command(bytes([0x16])))
 
     async def _pertel_get_communication_count(self) -> bytes:
         """DSRC Layer2 counters.

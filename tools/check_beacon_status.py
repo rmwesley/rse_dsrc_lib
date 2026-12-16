@@ -3,8 +3,10 @@
 Run from the parent folder of the repo:
     python -m rse_dsrc_lib.tools.check_beacon_status
 """
+import asyncio
 import sys
 
+from ..bac_l7.tgbv_bac_l7 import TgbvBacL7
 from ..bac_l7.beacon_status import (
     Counters, decode_beacon_id, decode_counters, decode_supervision, decode_version_and_config, return_text,
 )
@@ -15,6 +17,30 @@ VERSION_REPLY = (bytes([0x16, 0x00]) + b'TGBV#V1.2#FPGA 3\x00'
                  + bytes.fromhex('0007 00000001') + bytes(4)       # BeaconID, reserved
                  + (5).to_bytes(2, 'little') + (2).to_bytes(2, 'little') + bytes([0x03])
                  + (7).to_bytes(2, 'little') + bytes(11))
+
+
+REPLIES = {0x01: bytes([0x01, 0x00, 0x01, 0x01]), 0x02: COUNTERS, 0x16: VERSION_REPLY,
+           0x54: bytes([0x54, 0x00, 0x01]) + bytes.fromhex('0007000000AB')}
+
+
+async def driver_checks() -> dict[str, bool]:
+    """The driver methods send the right command, without data, and decode its reply."""
+    sent = []
+    driver = TgbvBacL7.__new__(TgbvBacL7)       # no serial port
+
+    async def send_command(message: bytes, *args, **kwargs) -> bytes:
+        sent.append(message)
+        return REPLIES[message[0]]
+    driver.send_command = send_command
+    supervision = await driver.read_supervision()
+    counters = await driver.read_counters()
+    config = await driver.read_version_and_config()
+    beacon_id = await driver.read_beacon_id()
+    return {
+        'driver sends 01h, 02h, 16h, 54h without data': sent == [b'\x01', b'\x02', b'\x16', b'\x54'],
+        'driver decodes the replies': (supervision.transaction_in_progress, counters.frames_received_ok,
+                                       config.bac_speed_baud, beacon_id[1]) == (True, 513, 115200, '0007000000AB'),
+    }
 
 
 def main() -> bool:
@@ -39,6 +65,7 @@ def main() -> bool:
         checks['a reply to another command is refused'] = False
     except ValueError:
         checks['a reply to another command is refused'] = True
+    checks |= asyncio.run(driver_checks())
 
     for name, ok in checks.items():
         print(f'{"PASS" if ok else "FAIL"}  {name}')

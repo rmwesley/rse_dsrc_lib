@@ -1,4 +1,4 @@
-from . import pertel_bac_l7
+from . import beacon_status, pertel_bac_l7
 
 class TgbvBacL7(pertel_bac_l7.PertelBacL7):
     def __init__(self, *args, **kwargs):
@@ -21,6 +21,10 @@ class TgbvBacL7(pertel_bac_l7.PertelBacL7):
 
     def get_beacon_id(self) -> bytes:
         return self.beacon_id
+
+    async def read_beacon_id(self) -> tuple[int, str | None]:
+        """54h, any mode: (return code, BeaconID of the last BST sent, hex) (Ind2A p.49)."""
+        return beacon_status.decode_beacon_id(await self._tgb_read_beacon_id())
 
     def _tgb_change_communication_config(self) -> bytes:
         """Command ID 0x55"""
