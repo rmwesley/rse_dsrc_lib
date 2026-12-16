@@ -26,7 +26,7 @@ OPS_VERSION_REPLY = (bytes([0x16, 0x00]) + b'Kapsch TrafficCom AG - Layer7 - ver
                      + bytes(12) + bytes([0x02]) + bytes([0x00, 0x07]) + bytes(13))
 
 
-REPLIES = {0x01: bytes([0x01, 0x00, 0x01, 0x01]), 0x02: COUNTERS, 0x16: VERSION_REPLY,
+REPLIES = {0x01: bytes([0x01, 0x00, 0x01, 0x01]), 0x02: COUNTERS, 0x16: VERSION_REPLY, 0x1E: bytes([0x1E, 0x00]),
            0x54: bytes([0x54, 0x00, 0x01]) + bytes.fromhex('0007000000AB')}
 
 
@@ -43,8 +43,10 @@ async def driver_checks() -> dict[str, bool]:
     counters = await driver.read_counters()
     config = await driver.read_version_and_config()
     beacon_id = await driver.read_beacon_id()
+    reset_code = await driver.soft_reset()
     return {
-        'driver sends 01h, 02h, 16h, 54h without data': sent == [b'\x01', b'\x02', b'\x16', b'\x54'],
+        'driver sends 01h, 02h, 16h, 54h without data': sent[:4] == [b'\x01', b'\x02', b'\x16', b'\x54'],
+        'TGB reset sends 1Eh with a 2-byte identifier': (reset_code, sent[4]) == (0, b'\x1e\x00\x00'),
         'driver decodes the replies': (supervision.transaction_in_progress, counters.frames_received_ok,
                                        config.bac_speed_baud, beacon_id[1]) == (True, 513, 115200, '0007000000AB'),
     }
@@ -58,19 +60,23 @@ async def ops1955_checks() -> dict[str, bool]:
 
     async def send_command(message: bytes, *args, **kwargs) -> bytes:
         sent.append(message)
-        return {0x00: bytes([0x00, 0x00]), 0x01: bytes([0x01, 0x00, 0x00, 0x00]), 0x02: bytes([0x02]) + bytes(28)}[message[0]]
+        return {0x00: bytes([0x00, 0x00]), 0x01: bytes([0x01, 0x00, 0x00, 0x00]), 0x02: bytes([0x02]) + bytes(28),
+                0x65: bytes([0x65, 0x00])}[message[0]]
     driver.send_command = send_command
     stopped = await driver.read_supervision()
     await driver.set_mode(0x01)
     transparent = await driver.read_supervision()
+    ping = sent[-1]
     try:
         await driver.read_counters()
         no_counters = False
     except NotImplementedError:
         no_counters = True
+    reset_code = await driver.soft_reset()
     return {
+        'OPS1955 resets with 65h and is Stopped after': (reset_code, sent[-1], driver.mode) == (0, b'\x65', 0x00),
         'OPS1955 01h in Stopped mode': stopped.mode == 'stopped' and sent[0] == b'\x01',
-        'OPS1955 02h ping in Transparent mode': transparent.mode == 'transparent' and sent[-1] == b'\x02',
+        'OPS1955 02h ping in Transparent mode': transparent.mode == 'transparent' and ping == b'\x02',
         'OPS1955 has no counters': no_counters,
     }
 

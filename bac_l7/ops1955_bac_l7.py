@@ -41,6 +41,14 @@ class Ops1955BacL7(pertel_bac_l7.PertelBacL7):
     async def read_counters(self) -> beacon_status.Counters:
         raise NotImplementedError('OPS1955 DDE_CTR 02h returns 28 dummy 00h bytes (Bed-47000000325-04 p.121)')
 
+    async def soft_reset(self, identifier: int = 0x0000) -> int:
+        """CD_RESET 65h, all modes; the reset follows the reply; back to defaults and STOP (Bed-47000000325-04
+        p.128). The OPS1955 has no 1Eh. `identifier` is ignored. Returns the error code."""
+        reply = await self.send_command(bytes([0x65]))
+        if len(reply) > 1 and reply[1] == 0x00:
+            self.mode = 0x00
+        return reply[1] if len(reply) > 1 else 0xFF
+
     async def read_version_and_config(self) -> beacon_status.VersionAndConfig:
         """DDE_CONFIG 16h, Kapsch layout (Bed-47000000325-04 p.122-123). Table 106 says all modes, section 2.2.3 says
         Stopped or Maintenance only: send it in Stopped mode."""

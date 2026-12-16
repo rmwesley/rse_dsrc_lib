@@ -129,6 +129,13 @@ class PertelBacL7(bac_l2_host2beacon.BacHost):
         """02h, any mode: DSRC L2 totals and reception quality since power-on (Ind2A p.38)."""
         return beacon_status.decode_counters(await self.send_command(bytes([0x02])))
 
+    async def soft_reset(self, identifier: int = 0x0000) -> int:
+        """1Eh soft restart, any mode; clears the counters; the beacon comes back Stopped (Ind2A p.47, DLLBM section 4.3).
+        Ind2A asks for a 2-byte identifier but gives neither its value nor its byte order (a wrong one: 01h).
+        Returns the return code. `_pertel_reset_beacon` sends no identifier."""
+        reply = await self.send_command(bytes([0x1E]) + identifier.to_bytes(2, 'big'))
+        return reply[1] if len(reply) > 1 else 0xFF
+
     async def read_version_and_config(self) -> beacon_status.VersionAndConfig:
         """16h, no data. Accepted in Stopped or Maintenance mode only, refused (01h) in Transparent (Ind2A p.45)."""
         return beacon_status.decode_version_and_config(await self.send_command(bytes([0x16])))
