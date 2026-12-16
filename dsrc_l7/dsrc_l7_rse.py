@@ -289,14 +289,13 @@ class RseDsrcL7App():
             return
         rse_dsrc_l7_logger.info(f"Changing beacon mode to '{mode_name}'")
 
-        tgbv_gea_bcm_operating_modes_enum_values = {
+        # Same codes for TGB/TGBV (Ind2A p.36) and OPS1955 CD_MODE (Bed-47000000325-04 p.119)
+        operating_modes = {
             'Stopped': 0x00,
             'Transparent': 0x01,
             'Maintenance': 0x03
         }
-        if self.beacon_name == 'TGBV':
-            mode_code = tgbv_gea_bcm_operating_modes_enum_values[mode_name]
-            await self.bac_l7_driver.set_mode(mode_code=mode_code)
+        await self.bac_l7_driver.set_mode(mode_code=operating_modes[mode_name])
 
     async def transparent(self):
         await self.change_trx_mode(mode_name='Transparent')
