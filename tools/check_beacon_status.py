@@ -8,6 +8,7 @@ import asyncio
 import sys
 from dataclasses import astuple
 
+from ..bac_l7.ops1955_bac_l7 import Ops1955BacL7
 from ..bac_l7.tgbv_bac_l7 import TgbvBacL7
 from ..bac_l7.beacon_status import (
     Counters, decode_beacon_id, decode_counters, decode_supervision, decode_version_and_config,
@@ -49,6 +50,31 @@ async def driver_checks() -> dict[str, bool]:
     }
 
 
+async def ops1955_checks() -> dict[str, bool]:
+    """01h only outside Transparent, 02h as a ping in Transparent, no counters."""
+    sent = []
+    driver = Ops1955BacL7.__new__(Ops1955BacL7)     # no serial port, no settings file
+    driver.mode = None
+
+    async def send_command(message: bytes, *args, **kwargs) -> bytes:
+        sent.append(message)
+        return {0x00: bytes([0x00, 0x00]), 0x01: bytes([0x01, 0x00, 0x00, 0x00]), 0x02: bytes([0x02]) + bytes(28)}[message[0]]
+    driver.send_command = send_command
+    stopped = await driver.read_supervision()
+    await driver.set_mode(0x01)
+    transparent = await driver.read_supervision()
+    try:
+        await driver.read_counters()
+        no_counters = False
+    except NotImplementedError:
+        no_counters = True
+    return {
+        'OPS1955 01h in Stopped mode': stopped.mode == 'stopped' and sent[0] == b'\x01',
+        'OPS1955 02h ping in Transparent mode': transparent.mode == 'transparent' and sent[-1] == b'\x02',
+        'OPS1955 has no counters': no_counters,
+    }
+
+
 def main() -> bool:
     supervision = decode_supervision(bytes([0x01, 0x00, 0x01, 0x00]))
     restarted = decode_supervision(bytes([0x01, 0x0A]))
@@ -74,6 +100,7 @@ def main() -> bool:
     except ValueError:
         checks['a reply to another command is refused'] = True
     checks |= asyncio.run(driver_checks())
+    checks |= asyncio.run(ops1955_checks())
 
     for name, ok in checks.items():
         print(f'{"PASS" if ok else "FAIL"}  {name}')

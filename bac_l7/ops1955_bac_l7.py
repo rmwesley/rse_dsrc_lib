@@ -19,6 +19,27 @@ class Ops1955BacL7(pertel_bac_l7.PertelBacL7):
         super().__init__("OPS1955", *args, **kwargs)
 
         self.bac_l2_config = load_bac_l2_settings("OPS1955")
+        self.mode: int | None = None        # last mode the beacon accepted (CD_MODE)
+
+    async def _pertel_set_beacon_mode(self, mode_code=0) -> bytes:
+        response = await super()._pertel_set_beacon_mode(mode_code)
+        if len(response) > 1 and response[1] == 0x00:
+            self.mode = mode_code
+        return response
+
+    async def read_supervision(self) -> beacon_status.Supervision:
+        """CD_MONITOR 01h is Stopped or Maintenance only on the OPS1955 (Bed-47000000325-04 Table 106), unlike
+        TGB/TGBV 01h (any mode). In Transparent, DDE_CTR 02h (all modes) proves the beacon answers; the mode is the
+        last one it accepted, and whether a transaction runs is not known."""
+        if self.mode != 0x01:
+            return await super().read_supervision()
+        reply = await self.send_command(bytes([0x02]))
+        if not reply or reply[0] != 0x02:
+            raise ValueError(f'not a 02h reply: {reply[:1].hex()}')
+        return beacon_status.Supervision(0x00, 'transparent', None)
+
+    async def read_counters(self) -> beacon_status.Counters:
+        raise NotImplementedError('OPS1955 DDE_CTR 02h returns 28 dummy 00h bytes (Bed-47000000325-04 p.121)')
 
     async def read_version_and_config(self) -> beacon_status.VersionAndConfig:
         """DDE_CONFIG 16h, Kapsch layout (Bed-47000000325-04 p.122-123). Table 106 says all modes, section 2.2.3 says
