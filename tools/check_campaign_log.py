@@ -47,6 +47,10 @@ def main() -> bool:
         checks['rows and loop index'] = [[row[0], *row[2:]] for row in rows] == EXPECTED
         checks['time has a UTC offset'] = all(datetime.datetime.fromisoformat(row[1]).tzinfo for row in rows)
         checks['no error text'] = SECRET not in log.path.read_text('utf-8')
+        with CampaignLog(pathlib.Path(folder) / 'same', 1) as first, CampaignLog(pathlib.Path(folder) / 'same', 1) as second:
+            same_second = first.path.name[:15] == second.path.name[:15]
+            checks['two campaigns in one second get two files'] = first.path != second.path and (
+                not same_second or second.path.name.endswith('-2_campaign.csv'))
 
     for name, ok in checks.items():
         print(f'{"PASS" if ok else "FAIL"}  {name}')

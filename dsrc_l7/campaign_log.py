@@ -20,9 +20,18 @@ class CampaignLog:
         self._count = 0
 
         folder.mkdir(parents=True, exist_ok=True)
-        self.path = folder / f'{datetime.datetime.now():%Y%m%dT%H%M%S}_campaign.csv'
-        # Stays open during the campaign. "x": never overwrite the file of another campaign
-        self._file = self.path.open('x', newline='', encoding='utf-8')
+        stamp = f'{datetime.datetime.now():%Y%m%dT%H%M%S}'
+        # Stays open during the campaign. "x": never overwrite the file of another campaign. A campaign started
+        # again in the same second (after a beacon command) gets "-2", "-3"...
+        for n in range(1, 100):
+            self.path = folder / f'{stamp}{"" if n == 1 else f"-{n}"}_campaign.csv'
+            try:
+                self._file = self.path.open('x', newline='', encoding='utf-8')
+                break
+            except FileExistsError:
+                continue
+        else:
+            raise FileExistsError(f'100 campaigns started in {stamp}')
         self._writer = csv.writer(self._file)
         self._write_row(COLUMNS)
 
