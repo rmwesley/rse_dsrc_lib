@@ -196,6 +196,13 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
   error message says "too long" for an input that is too short.
 - [ ] `ColoredFormatterWrapper.__init__` does not call `super().__init__()`. [main.py:40](main.py#L40)
 - [ ] The duplicate `SKIP_CONTRACT_DSRC_AUTH` and `keep_looping` globals in `driver_manager.py` are unused.
+- [ ] **Test keys in the history.** These commits put test key values in FastAPI example payloads. They are gone
+  from HEAD but stay in every clone, and even test keys show the key layout and the derivation inputs. Mask them
+  in all commits (`git filter-repo --replace-text`), then force-push and have every clone re-cloned.
+  - `52a9519` (2025-03-21) `routers/security.py`: `"key"` x2
+  - `360a5ba` (2025-05-01) `routers/security.py`: `"master_key"`
+  - `d7de2e5` (2025-08-18), `844dc57` and `100de4b` (2025-08-19) `routers/tsp_dsrc_security.py`:
+    `"uset_derived_key_hex"` x4
 
 ---
 
