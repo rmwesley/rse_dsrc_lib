@@ -1,7 +1,7 @@
 """Every module of the library imports in a fresh interpreter: no path, settings file or folder is missing at import.
 
 Modules that need hardware or a desktop at import (beacon DLLs, tkinter GUIs) are listed in NEEDS_HARDWARE and
-skipped. Each import runs in its own process, from the folder that holds this checkout, so modules do not share state.
+skipped. Each import runs in its own process from an empty folder, against the installed package (`pip install -e .`).
 """
 import subprocess
 import sys
@@ -29,11 +29,12 @@ def modules() -> list[str]:
 
 
 @pytest.mark.parametrize("module", modules())
-def test_module_imports(module):
+def test_module_imports(module, tmp_path):
     if module in NEEDS_HARDWARE:
         pytest.skip("needs hardware or a desktop at import")
-    result = subprocess.run([sys.executable, "-c", f"import {PACKAGE}.{module}"],
-                            cwd=PACKAGE_DIR.parent, capture_output=True, text=True)
+    # -I from an empty folder: the installed package (pip install -e .), not the checkout's parent folder
+    result = subprocess.run([sys.executable, "-I", "-c", f"import {PACKAGE}.{module}"],
+                            cwd=tmp_path, capture_output=True, text=True)
     error = result.stderr.strip().splitlines()[-1] if result.returncode else ""
     if "SecretFileMissing" in error:
         # tc_manage_toll_domains sets the default TD at import, which loads the master keys (TODO.md)
