@@ -139,6 +139,15 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
   result away. [driver_manager.py:86](bac_l7/driver_manager.py#L86), [driver_manager.py:96](bac_l7/driver_manager.py#L96)
 - [ ] **`RSE_DRIVERS_DIR.glob(...)` is always truthy**, so the "no driver config" check never fires.
   [driver_manager.py:32](bac_l7/driver_manager.py#L32)
+- [ ] **A silent port takes about 44 s to fail.** `_send_request_to_transfer_msg_to_dest` retries ENQ
+  `MAX_TRANSFER_REQ_RETRIES` (255) times at T1 (0.17 s). Make the bound a `BacHost` argument, then add an
+  `Ops1955BacL7.answers(timeout_s)` probe with DDE_CTR 02h (all modes, no side effect, Bed-47000000325-04 p.121)
+  right after port `"auto"` opens. [bac_l2_host2beacon.py](bac_l2/bac_l2_host2beacon.py),
+  [docs/ops1955_port_discovery.md](docs/ops1955_port_discovery.md)
+- [ ] **`Ops1955BacL7` reads its settings file twice**: `BacHost.__init__` and its own `load_bac_l2_settings` copy.
+  Keep the one in `BacHost`. [ops1955_bac_l7.py:6-21](bac_l7/ops1955_bac_l7.py#L6-L21)
+- [ ] Later, only if com0com must go: an OPS-1955 L7 Ethernet driver (UDP 4993/4994, TCP 4997/4998, manual
+  appendix A1), next to `Ops1955BacL7`. It is a different message set, not a new BAC transport.
 
 ### Toll-charging security
 - [ ] **The code mixes two master-key dict shapes.** The loader gives `{ref: {'mk_hex_value', 'kcv_hex'}}`, but
