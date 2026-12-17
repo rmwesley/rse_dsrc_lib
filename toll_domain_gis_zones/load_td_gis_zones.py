@@ -3,12 +3,12 @@ import pathlib
 
 import shapefile
 
-from ..globals import SETTINGS_DIR
+from ..globals import DATA_DIR, SETTINGS_DIR, TD_ZONES_DIR
 
 with ( SETTINGS_DIR / "td_gis_config.json" ).open('r') as json_file:
     td_gis_config = json.load(json_file)
     shapefiles_filename_stem = td_gis_config['shapefiles_filename_stem']
-    td_zones_shp_path = pathlib.Path(shapefiles_filename_stem)
+    td_zones_shp_path = DATA_DIR / shapefiles_filename_stem     # relative to the data folder
 
 def convert_shapefiles_to_geojson(shapefile_reader:shapefile.Reader):
     geo_json_feature_list = []
@@ -34,7 +34,7 @@ def read_shapefiles_from_config_and_convert_to_geojson():
 def regenerate_td_zones_geojson_file():
     td_zones_geojson_data = read_shapefiles_from_config_and_convert_to_geojson()
 
-    with pathlib.Path("local_file_storage/td_zones_files/td_zones_geojson.json").open("w") as geo_json_file:
+    with (TD_ZONES_DIR / "td_zones_geojson.json").open("w") as geo_json_file:
         json.dump(td_zones_geojson_data, geo_json_file, indent=2)
 
 if __name__ == '__main__':

@@ -3,6 +3,7 @@ import pathlib
 import logging
 
 from . import tc_default_td_value_handler, tc_td_security_operations
+from ..globals import TD_TRANSACTION_CONFIG_PATH
 
 from obu_dsrc_security.dsrc_security import dsrc_mk_by_device_and_td_loader
 
@@ -13,12 +14,12 @@ default_toll_domain_name = tc_default_td_value_handler.get_default_toll_domain_n
 
 # Default TD config!!
 # Set at startup
-package_root_dir = pathlib.Path(__file__).parent.parent
+
 # tc_conf_json_path = package_root_dir / 'settings/toll_charging_config.json'
 # with tc_conf_json_path.open() as json_file:
 #     default_tc_conf_json = json.load(json_file)
 
-toll_domain_management_conf_path = package_root_dir / f'settings/td_transaction_config.json'
+toll_domain_management_conf_path = TD_TRANSACTION_CONFIG_PATH
 with toll_domain_management_conf_path.open() as json_file:
     toll_domain_security_config_json = json.load(json_file)
     td_sec_conf_by_td_name = toll_domain_security_config_json['td_conf_by_td_name']

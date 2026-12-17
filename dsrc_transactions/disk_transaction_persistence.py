@@ -7,7 +7,7 @@ from custom_its_decoders import custom_its_per_decoders
 
 from .db_metadata_persistence import TransactionMetadataHandler
 from ..toll_charging_security import tc_manage_toll_domains
-from ..globals import BASE_DIR, LOG_DIR
+from ..globals import LOG_DIR, TRANSACTIONS_DIR
 
 # File logger, so prevent propagation!!
 disk_persist_logger = logging.getLogger(__name__)
@@ -24,7 +24,7 @@ file_formatter = logging.Formatter("%(asctime)s - %(levelname)-8s - %(threadName
 file_handler.setFormatter(file_formatter)
 disk_persist_logger.addHandler(file_handler)
 
-transactions_stg_path = BASE_DIR / 'local_file_storage/transactions'
+transactions_stg_path = TRANSACTIONS_DIR
 
 def create_transaction_data_file_from_init_phase_data(bst_jval, bst_choice, vst_jval, vst_choice):
     transaction_uuid = uuid_extensions.uuid7(as_type='str')

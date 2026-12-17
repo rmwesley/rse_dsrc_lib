@@ -12,6 +12,7 @@ EFCv5 = AXXESv1_2
 from axxes_asn_compiles.ASN.compiled_DSRC_instances import CCCv1
 
 from .dsrc_l7_rse import RseDsrcL7App, EIDNotFoundException, TransactionContext
+from ..globals import TD_TRANSACTION_CONFIG_PATH
 
 SLEEP_AFTER_ABORTING_TRANSACTION = 0.3
 dsrc_l7_transactions_logger = logging.getLogger(__name__)
@@ -19,8 +20,8 @@ dsrc_l7_transactions_logger = logging.getLogger(__name__)
 class AbortedTransaction(Exception):
     pass
 
-package_root_dir = pathlib.Path(__file__).resolve().parent.parent
-with (package_root_dir / 'settings/td_transaction_config.json' ).open() as json_file:
+
+with TD_TRANSACTION_CONFIG_PATH.open() as json_file:
     td_transaction_config = json.load(json_file)
 
 async def forced_cardme_transaction(rse_app:RseDsrcL7App, force_eid=None, mand_applications=[1, 20, 29], accessCredentialsPresent=False, set_mmi=False):

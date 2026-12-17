@@ -1,7 +1,9 @@
 import datetime
 import sqlite3
 
-LOCAL_SQLLITE_DB_PATH = 'transactions.db'
+from ..globals import TRANSACTIONS_DB_PATH
+
+LOCAL_SQLLITE_DB_PATH = TRANSACTIONS_DB_PATH
 
 class TransactionMetadataHandler:
     def __init__(self, db_path=LOCAL_SQLLITE_DB_PATH):

@@ -1,9 +1,9 @@
-import pathlib
+from ..globals import DEFAULT_TD_PATH
 import logging
 td_config_logger = logging.getLogger(__name__)
 
-package_root_dir = pathlib.Path(__file__).parent.parent
-default_td_txt_path = package_root_dir / f'settings/default_td.txt'
+
+default_td_txt_path = DEFAULT_TD_PATH
 
 def get_default_toll_domain_name():
     try:

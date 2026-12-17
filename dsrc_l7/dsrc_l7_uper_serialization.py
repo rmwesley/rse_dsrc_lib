@@ -6,7 +6,7 @@ from bidict import bidict
 
 from axxes_asn_compiles.ASN.compiled_DSRC_instances import AXXESv1_2
 
-from ..globals import BASE_DIR
+from ..globals import ASN_COMPILES_DIR
 
 # AttributeAuthenticator uses attrList, see EN 15509
 OBE_AUTH_CONTAINER_ALTERNATIVES = [
@@ -130,7 +130,7 @@ class DsrcUperSerializer:
         return decode_jval(action_param_uper, self._attr_container, self._action_param_choice_ids_conf)
 
 def build_serializer(compilation_name: str):
-    compile_dir = BASE_DIR / "local_file_storage" / "asn_compiles" / compilation_name
+    compile_dir = ASN_COMPILES_DIR / compilation_name
 
     with (compile_dir / "dsrc_selectors.json").open() as json_file:
         dsrc_selectors = json.load(json_file)

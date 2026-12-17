@@ -524,7 +524,9 @@ import threading
 
 gea_dll_wrapper_logger = logging.getLogger(__name__ + ".wrapper")
 
-with open('settings/beacon_manager_config.json', 'r') as beacon_manager_settings_file:
+from ..globals import BEACON_MANAGER_CONFIG_PATH
+
+with BEACON_MANAGER_CONFIG_PATH.open('r') as beacon_manager_settings_file:
     beacon_manager_settings = json.load(beacon_manager_settings_file)
 
 class Layer7Exception(Exception):
