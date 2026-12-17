@@ -5,3 +5,6 @@ transactions.db
 local_file_storage/*
 rse_host_id.txt
 .venv/
+build/
+dist/
+*.egg-info/

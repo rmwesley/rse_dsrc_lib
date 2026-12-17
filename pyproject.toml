@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rse-dsrc-lib"
+version = "0.1.0"
+description = "Runs a DSRC beacon (RSE): EFC and CCC transactions, campaigns, personalization, web apps"
+readme = "README.md"
+requires-python = ">=3.11"
+# Name and version only: the application that installs this says where the AXXES libraries come from.
+dependencies = [
+    "axxes-asn-compiles>=0.1",
+    "custom-its-decoders>=0.1",
+    "obu-dsrc-security>=0.1",
+    "baudot>=0.1.1",
+    "bidict>=0.24",
+    "fastapi[standard]>=0.139.2",
+    "pycrate>=0.8.1",
+    "pycryptodome>=3.23",
+    "pydantic>=2.13",
+    "pymongo>=4.17",
+    "pyserial>=3.5",
+    "pyshp>=3.1",
+    "shapely>=2.1",
+    "uuid7>=0.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+# The repository root is the package: modules import each other as rse_dsrc_lib.<package>.<module>.
+# Machine data lives in globals.DATA_DIR; only code and the files below ship.
+[tool.setuptools]
+package-dir = {"rse_dsrc_lib" = "."}
+packages = [
+    "rse_dsrc_lib",
+    "rse_dsrc_lib.bac_l2",
+    "rse_dsrc_lib.bac_l7",
+    "rse_dsrc_lib.dsrc_l7",
+    "rse_dsrc_lib.dsrc_transactions",
+    "rse_dsrc_lib.fastapi_apps",
+    "rse_dsrc_lib.fronts.gui.beacon_gui",
+    "rse_dsrc_lib.routers",
+    "rse_dsrc_lib.services.db",
+    "rse_dsrc_lib.toll_charging_security",
+    "rse_dsrc_lib.toll_domain_gis_zones",
+]
+
+[tool.setuptools.package-data]
+rse_dsrc_lib = ["default_settings/**/*", "asn_compiles/**/*.json", "fronts/web/**/*"]
