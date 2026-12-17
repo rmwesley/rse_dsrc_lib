@@ -73,6 +73,8 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
 - [ ] **`routers/beacon.py` calls functions `dsrc_l7_rse` no longer has**: `create_dsrc_l7_rse_instance`,
   `loop_transactions`, `stop_loop`. Its import used the old package name (`obu_dsrc_perso`); now fixed, so the
   module loads, but these endpoints fail when called. [beacon.py:28](routers/beacon.py#L28)
+- [ ] **`rse_management_app` serves `home.svg`, which is not in `fronts/web/rse_web_front`** (`beacon.svg` is).
+  [rse_management_app.py:22](fastapi_apps/rse_management_app.py#L22)
   [tc_td_config_loader.py:9](toll_charging_security/tc_td_config_loader.py#L9)
 
 ---
@@ -169,7 +171,7 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
 - [ ] **`position_info` is built even when the GNSS columns are NULL**, so the interpolation and delta code does
   arithmetic on `None` (HTTP 500).
   [transactions_data_db_operations.py:171](services/db/transactions_data_db_operations.py#L171), [dsrc_transaction_data.py:44](routers/dsrc_transaction_data.py#L44)
-- [ ] **Paths depend on the working directory**: `transactions.db`, the GeoJSON output, `perso_tasks_dirpath`, and
+- [x] **Paths depend on the working directory**: `transactions.db`, the GeoJSON output, `perso_tasks_dirpath`, and
   the `rse_management_app` static paths. Build them from `BASE_DIR`.
   [db_metadata_persistence.py:4](dsrc_transactions/db_metadata_persistence.py#L4), [load_td_gis_zones.py:37](toll_domain_gis_zones/load_td_gis_zones.py#L37)
 - [ ] **File timestamps and DB timestamps use different clocks.** The filename uses local time and `creation_ts`
