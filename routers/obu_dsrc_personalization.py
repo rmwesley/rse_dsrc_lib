@@ -10,7 +10,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from ..dsrc_l7 import dsrc_l7_rse, dsrc_l7_rse_service, dsrc_perso_l7
-from ..globals import SETTINGS_DIR
+from ..globals import PERSO_TASKS_DIR, SETTINGS_DIR
 
 from axxes_asn_compiles.ASN.compiled_DSRC_instances import AXXESv1_2
 from obu_dsrc_security.dsrc_security import kapsch_http_uset_key_obtention
@@ -25,7 +25,7 @@ async def lifespan(arg_router: APIRouter):
     await rse_init_service.stop()
 
 router = APIRouter(tags=['OBU DSRC Personalization routes'], lifespan=lifespan)
-perso_tasks_dirpath = pathlib.Path(f'local_file_storage/dsrc_perso_tasks')
+perso_tasks_dirpath = PERSO_TASKS_DIR
 
 with ( SETTINGS_DIR / 'td_transaction_config.json' ).open('r') as json_file:
     td_transaction_config = json.load(json_file)

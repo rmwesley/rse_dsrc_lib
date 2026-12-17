@@ -59,7 +59,7 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
   [disk_transaction_persistence.py:79](dsrc_transactions/disk_transaction_persistence.py#L79), [disk_transaction_persistence.py:92](dsrc_transactions/disk_transaction_persistence.py#L92)
 
 ### Import time and config
-- [ ] **Log folders are not created.** `logs/api_logs` and `logs/proxy_client_logs` must exist on a fresh clone,
+- [x] **Log folders are not created.** `logs/api_logs` and `logs/proxy_client_logs` must exist on a fresh clone,
   and `dsrc_perso_l7` depends on import order to get `beacon_logs`.
   [main_app.py:35](fastapi_apps/main_app.py#L35), [transactions_data_db_operations.py:20](services/db/transactions_data_db_operations.py#L20), [dsrc_perso_l7.py:20](dsrc_l7/dsrc_perso_l7.py#L20)
 - [ ] **`set_toll_domain` at import crashes the whole app** when the default TD has no master keys. It also looks
