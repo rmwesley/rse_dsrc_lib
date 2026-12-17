@@ -4,7 +4,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, HTTPException
 
-from obu_dsrc_perso.dsrc_l7 import dsrc_l7_rse
+from ..dsrc_l7 import dsrc_l7_rse
 
 from ..globals import SETTINGS_DIR
 

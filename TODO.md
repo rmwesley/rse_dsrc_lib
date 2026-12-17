@@ -70,6 +70,9 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
   [tc_default_td_value_handler.py:11](toll_charging_security/tc_default_td_value_handler.py#L11), [driver_manager.py:47](bac_l7/driver_manager.py#L47)
 - [ ] **`tc_td_config_loader.py` reads `settings/toll_domain_security_config.json`, which does not exist.** Nothing
   imports this module. Delete it, or fix it if you still need it.
+- [ ] **`routers/beacon.py` calls functions `dsrc_l7_rse` no longer has**: `create_dsrc_l7_rse_instance`,
+  `loop_transactions`, `stop_loop`. Its import used the old package name (`obu_dsrc_perso`); now fixed, so the
+  module loads, but these endpoints fail when called. [beacon.py:28](routers/beacon.py#L28)
   [tc_td_config_loader.py:9](toll_charging_security/tc_td_config_loader.py#L9)
 
 ---
