@@ -141,7 +141,7 @@ class BacHost():
 
         # Opening the serial port
         bac_serial_wrapper_logger.info(f"Initializing serial communication (BAC L1) with beacon (from config data)...!!")
-        serial_config = self.bac_l2_config['beacon_host_serial_config']
+        serial_config = self._serial_config()
         bac_serial_wrapper_logger.info(f'Serial config: {serial_config}')
         self.serial = serial.Serial(*args, **serial_config, **kwargs)
 
@@ -156,6 +156,10 @@ class BacHost():
         # Queue of responses awaiting to be gotten by the respective callers.
         # I made this a queue so requests can await for their respective response to arrive.
         self.async_response_queue_dict_by_command_id = MessageQueuesDict()
+
+    def _serial_config(self) -> dict:
+        """pyserial arguments for the beacon's port, as the settings file gives them. A driver may resolve them."""
+        return self.bac_l2_config['beacon_host_serial_config']
 
     async def send_command(self, message_content:bytes, response_timeout:float|None=RESPONSE_TIMEOUT) -> bytes:
         return await self.send_command_and_await_response(message_content, response_timeout)

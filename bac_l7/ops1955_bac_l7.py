@@ -1,5 +1,5 @@
 import json
-from . import beacon_status, pertel_bac_l7
+from . import beacon_status, ops1955_discovery, pertel_bac_l7
 
 from ..globals import SETTINGS_DIR
 
@@ -20,6 +20,10 @@ class Ops1955BacL7(pertel_bac_l7.PertelBacL7):
 
         self.bac_l2_config = load_bac_l2_settings("OPS1955")
         self.mode: int | None = None        # last mode the beacon accepted (CD_MODE)
+
+    def _serial_config(self) -> dict:
+        """Port "auto": the host's end of the Kapsch service's com0com pair (ops1955_discovery)."""
+        return ops1955_discovery.resolve_serial_config(super()._serial_config())
 
     async def _pertel_set_beacon_mode(self, mode_code=0) -> bytes:
         response = await super()._pertel_set_beacon_mode(mode_code)

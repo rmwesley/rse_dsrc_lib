@@ -140,6 +140,24 @@ def host_serial_config(bac: KapschBacSettings, peer: str) -> dict:
     return {"port": peer, "baudrate": bac.baudrate, "parity": bac.parity, "stopbits": bac.stopbits}
 
 
+def resolve_serial_config(settings: dict, discover=None) -> dict:
+    """The settings' pyserial arguments; with port "auto", the discovered ones (discover: for tests)."""
+    if settings.get("port") != "auto":
+        return settings
+    discovered = (discover or discover_serial_config)()
+    check_line_settings_match(settings, discovered)
+    return discovered
+
+
+def check_line_settings_match(settings: dict, discovered: dict) -> None:
+    """Raise when a line setting of the settings file differs from the Kapsch ini's: the two ends must agree."""
+    differ = [f"{name} {settings[name]} (Kapsch ini: {discovered[name]})"
+              for name in LINE_SETTINGS if name in settings and settings[name] != discovered[name]]
+    if differ:
+        raise Ops1955DiscoveryError(f"beacon_host_serial_config differs from the Kapsch service's [BAC]: "
+                                    f"{', '.join(differ)}. Make OPS1955.json match it.")
+
+
 def discover_serial_config(service_name: str = KAPSCH_L7_SERVICE) -> dict:
     """pyserial arguments for the host's end of the Kapsch service's com0com pair."""
     ini_path = program_from_image_path(service_image_path(service_name)).parent / KAPSCH_INI_NAME

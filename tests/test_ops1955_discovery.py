@@ -5,7 +5,7 @@ import pytest
 
 from rse_dsrc_lib.bac_l7.ops1955_discovery import (
     KapschBacSettings, Ops1955DiscoveryError, check_bac_active, com0com_peer_name, host_serial_config,
-    parse_kapsch_bac_settings, parse_sc_state, program_from_image_path)
+    parse_kapsch_bac_settings, parse_sc_state, program_from_image_path, resolve_serial_config)
 
 INI = Path("Kapsch_OPS1955_config.ini")
 KAPSCH_INI = """# comment
@@ -75,6 +75,35 @@ def test_parse_sc_state():
 def test_parse_sc_state_refuses_an_error():
     with pytest.raises(Ops1955DiscoveryError, match="service state"):
         parse_sc_state("[SC] EnumQueryServicesStatus:OpenService FAILED 1060:\n")
+
+
+def test_resolve_serial_config_keeps_a_named_port():
+    settings = {"port": "COM13", "baudrate": 115200, "parity": "E", "stopbits": 2}
+    assert resolve_serial_config(settings, discover=lambda: pytest.fail("no discovery")) is settings
+
+
+DISCOVERED = {"port": "COM13", "baudrate": 115200, "parity": "E", "stopbits": 2.0}
+
+
+def test_resolve_serial_config_discovers_auto():
+    settings = {"port": "auto", "baudrate": 115200, "parity": "E", "stopbits": 2}
+    assert resolve_serial_config(settings, discover=lambda: DISCOVERED) == DISCOVERED
+    assert resolve_serial_config({"port": "auto"}, discover=lambda: DISCOVERED) == DISCOVERED
+
+
+def test_resolve_serial_config_refuses_line_settings_unlike_the_ini():
+    with pytest.raises(Ops1955DiscoveryError, match=r"baudrate 9600 \(Kapsch ini: 115200\), parity N"):
+        resolve_serial_config({"port": "auto", "baudrate": 9600, "parity": "N"}, discover=lambda: DISCOVERED)
+
+
+def test_the_ops1955_driver_opens_the_discovered_port(monkeypatch):
+    """BacHost opens the port _serial_config() gives; the OPS1955 driver resolves "auto" there (no port opened)."""
+    from rse_dsrc_lib.bac_l7 import ops1955_discovery
+    from rse_dsrc_lib.bac_l7.ops1955_bac_l7 import Ops1955BacL7
+    monkeypatch.setattr(ops1955_discovery, "discover_serial_config", lambda: DISCOVERED)
+    driver = Ops1955BacL7.__new__(Ops1955BacL7)
+    driver.bac_l2_config = {"beacon_host_serial_config": {"port": "auto"}}
+    assert driver._serial_config() == DISCOVERED
 
 
 def test_host_serial_config():
