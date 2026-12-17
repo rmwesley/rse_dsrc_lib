@@ -27,7 +27,8 @@ All paths are in `globals.py`.
   `tc_manage_toll_domains` fails: it sets the default Toll Domain at import (TODO.md).
 
 A PC that ran an older version keeps its data in the checkout and the start folder:
-`tools/move_data_to_data_dir.py --db <the transactions.db it used>` moves it (dry run first, `--apply` to move).
+`python -m rse_dsrc_lib.migrate_old_data --db <the transactions.db it used>` moves it (dry run first, `--apply` to
+move). rse_remote's installer runs it by itself when it finds such a database.
 
 ## Work on it
 ```
