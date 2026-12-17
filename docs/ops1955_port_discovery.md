@@ -1,6 +1,6 @@
 # OPS-1955: finding the BAC port automatically (design note)
 
-Status: proposal, 2026-12-17. No code changed. Goal: `OPS1955.json` no longer needs a hand-typed `COMx`.
+Status: stage 1 built (2026-12-17). Goal: `OPS1955.json` no longer needs a hand-typed `COMx`.
 
 ## Sources
 
@@ -197,11 +197,15 @@ Probe, in `bac_l7/ops1955_bac_l7.py`:
 async def answers_as_ops1955(host: BacHost, timeout_s: float = 1.0) -> bool: ...   # DDE_CTR 02h
 ```
 
-Lib changes this needs (TODOs, not done):
-- `BacHost.__init__(serial_config: dict, bac_l2_config: dict, ...)`: open the given port; loading the settings
-  file moves to the caller.
-- A caller-given ENQ retry bound in `_send_request_to_transfer_msg_to_dest` (today a fixed 255).
-- `get_rse_driver("OPS1955")` resolves `"auto"` before building the driver, probes, logs the port found.
+Built (stage 1):
+- `BacHost._serial_config()` returns the settings' pyserial arguments; `Ops1955BacL7` overrides it with
+  `resolve_serial_config`, which discovers the port for `"auto"`.
+- Instead of the probe, `check_service_running` reads the service state (`sc query`, no admin rights): a stopped
+  service leaves its end of the pair closed.
+- `tools/check_ops1955_port.py` prints each step.
+
+Still TODO (TODO.md, "BAC L7"): a caller-given ENQ retry bound (today a fixed 255, about 44 s on a silent
+port), then the DDE_CTR 02h probe above.
 
 Settings file then holds:
 
@@ -209,9 +213,10 @@ Settings file then holds:
 "beacon_host_serial_config": { "port": "auto" }
 ```
 
-With `"auto"`, baud rate, parity and stop bits come from the Kapsch ini too, so the two ends cannot disagree.
-Any of them also written in the JSON is an error (one source of truth). `"COM13"` plus line settings = today's
-behaviour, no discovery.
+With `"auto"`, baud rate, parity and stop bits come from the Kapsch ini too. Line settings also written in the
+JSON must match the ini, so the two ends cannot disagree; the shipped file keeps them, so rse_remote's installer
+`--com-port` (which only swaps the port text) still gives a working named port. `"COM13"` plus line settings =
+no discovery.
 
 ### Failure messages
 
@@ -230,14 +235,17 @@ Each names what was checked and what to do:
   "Kapsch OPS-1955 Layer 7 CEN" running?`
 - `OPS1955: service answers on <peer> but reports "transceiver not OK" (03h). Is the OPS-1955 plugged in by USB?
   (Bed-47000000325-04 2.3)`
-- `beacon_host_serial_config: port "auto" takes baudrate/parity/stopbits from the Kapsch ini; remove them from
-  OPS1955.json.`
+- `beacon_host_serial_config differs from the Kapsch service's [BAC]: baudrate 9600 (Kapsch ini: 115200). Make
+  OPS1955.json match it.`
 
 ## Open questions (need Kapsch documents)
 
-1. Does the Kapsch installer create the com0com pair and name it OPSCOM (always CNCA0, which com0com version)?
-   [INS] only says it asks for a COM port. Need: release notes of the L7 software 02.20 (`version.txt`
-   2.20.207.3) or a newer BAC installation guide.
+1. Answered: the Kapsch installer installs com0com. Its MSI ("Kapsch OPS1955 CEN Installation" 03.01.00.84.3,
+   the copy Windows keeps after installing) holds `com0com_32_setup.exe`, `com0com_64_setup.exe` and
+   `com0com_install.bat`, features `Files_BacCom0Com_32/64`, the `BAC_INTERFACE` property and an
+   `UninstallCom0Com` action; on this PC com0com 2.2.2.0 was last written the day of the Kapsch install. The
+   batch file (which likely names OPSCOM) is in the MSI's compressed CAB and is not kept on disk, so the name
+   and the CNCA0 slot are not proven: discovery reads them instead of assuming them.
 2. The "TCP wrapper": which document (number) describes it, and is it Kapsch's? Not in this document set.
 3. The exact BAC reply to DDE_CTR 02h when the OPS is unplugged (2.3 says 03h on all requests, but 02h has no
    return-code byte).
