@@ -262,3 +262,16 @@ and `default_td.txt`.
 - [ ] CARDME receipt phase: SET ReceiptData (attributes 33/34), after fixing `send_set_request` (P1).
 - [ ] National profiles (TIS, VIA-T, ...): no norm notes exist yet in `C:\norms`. Run `doc-crystallize` on them
       before coding TD-specific behavior.
+
+### What the apps show (rse_remote web app, 2026-12-17)
+The rse_remote commands page must not hold beacon or TD knowledge. The lib gives it, the beacon service reports it.
+- [ ] **TD list for the apps**: `toll_charging_security/td_profiles.py` add `describe_profiles(profiles) ->
+      list[dict]` (`key`, `label`, `name`, `transaction`, `security_level`), standard-library only, so the beacon
+      service reports the TDs with their display names instead of bare config keys (`TD_PROFILES` keys today). The
+      page then shows `label` / `name` next to the key.
+- [ ] **Maintenance commands per beacon model**: `bac_l7/pertel_bac_l7.py` `PertelBacL7` and
+      `bac_l7/ops1955_bac_l7.py` `Ops1955BacL7` each list the maintenance commands they support (soft reset,
+      read version and configuration) with their opcode for that model (TGBV `1Eh` / `16h`, OPS1955 `65h` / its
+      own) and one line on the effect (beacon Stopped for ~1 s, ~5 s without transactions). A class attribute or a
+      `supported_commands()` classmethod; the page shows only those, with those words, instead of a hard-coded
+      list that names both models.
