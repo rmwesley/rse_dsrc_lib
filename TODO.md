@@ -137,10 +137,10 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
   [pertel_bac_l7.py:322](bac_l7/pertel_bac_l7.py#L322)
 - [ ] **The close-transaction log is inverted.** It warns "OBU timeout" when the code is not 0x09.
   [pertel_bac_l7.py:258-265](bac_l7/pertel_bac_l7.py#L258-L265)
-- [ ] **Responses are not matched to command IDs.** The queue key is the requested ID, so a late 0x03 (VST) reply
-  after a BST timeout is read as the 0x04 reply. Check `response[0]`.
-  [bac_l2_host2beacon.py:165-191](bac_l2/bac_l2_host2beacon.py#L165-L191). Design (L2 frames, L7 matching on
-  the first byte, two stages): [docs/bac_reply_matching.md](docs/bac_reply_matching.md)
+- [x] **Responses are not matched to command IDs.** The queue key was the requested ID, so a late 0x03 (VST)
+  reply after a BST timeout was read as the 0x04 reply. Fixed: a reply is the frame that starts with the
+  command's code, other frames are dropped (`_await_reply`); the queues are gone.
+  [docs/bac_reply_matching.md](docs/bac_reply_matching.md)
 - [ ] **OPS1955 raises UnboundLocalError** when `release_command_config` is neither `UI` nor `ACn`.
   [ops1955_bac_l7.py:110-115](bac_l7/ops1955_bac_l7.py#L110-L115)
 - [ ] **`close_and_update_beacon_driver` returns a coroutine that is never awaited**, and the caller throws the
@@ -152,8 +152,8 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
   `Ops1955BacL7.answers(timeout_s)` probe with DDE_CTR 02h (all modes, no side effect, Bed-47000000325-04 p.121)
   right after port `"auto"` opens. [bac_l2_host2beacon.py](bac_l2/bac_l2_host2beacon.py),
   [docs/ops1955_port_discovery.md](docs/ops1955_port_discovery.md)
-- [ ] **`Ops1955BacL7` reads its settings file twice**: `BacHost.__init__` and its own `load_bac_l2_settings` copy.
-  Keep the one in `BacHost`. [ops1955_bac_l7.py:6-21](bac_l7/ops1955_bac_l7.py#L6-L21)
+- [x] **`Ops1955BacL7` read its settings file twice**: `BacHost.__init__` and its own `load_bac_l2_settings` copy.
+  The copy is gone.
 - [ ] Later, only if com0com must go: an OPS-1955 L7 Ethernet driver (UDP 4993/4994, TCP 4997/4998, manual
   appendix A1), next to `Ops1955BacL7`. It is a different message set, not a new BAC transport.
 
@@ -211,8 +211,12 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
 - [ ] The log in `send_close_transaction_echo` says "SET_MMI". [dsrc_l7_rse.py:795](dsrc_l7/dsrc_l7_rse.py#L795)
 - [ ] The `decode_jval` return type says `dict`, but it returns a tuple. [dsrc_l7_uper_serialization.py:77](dsrc_l7/dsrc_l7_uper_serialization.py#L77)
 - [ ] `bytes.join(first_char, [second_char])` logs the wrong bytes. [bac_l2_host2beacon.py:375](bac_l2/bac_l2_host2beacon.py#L375)
-- [ ] `BacHost.async_message_loop` is created and never used (except by the block helper).
-  [bac_l2_host2beacon.py:152](bac_l2/bac_l2_host2beacon.py#L152)
+- [x] `BacHost.async_message_loop` was created and never used (except by the block helper). Removed with the
+  helper and the commented-out code of `bac_l2_host2beacon.py`.
+- [ ] **Tests write into the real beacon log.** `bac_l2_host2beacon.py` opens its `FileHandler` on
+  `LOG_DIR/beacon_logs/<date>_bac_l2.log` at import, so `tests/test_bac_l2_resync.py` puts its fake frames
+  ("Stale frame 0x0300AABB", "337 bytes dropped") in the log of the running beacon. Open the handler when a
+  `BacHost` starts, not at import. [bac_l2_host2beacon.py:20-22](bac_l2/bac_l2_host2beacon.py#L20-L22)
 - [ ] `routers/beacon.py` defines `shutdown` and `get_last_vst` twice, and `/reset-beacon` returns "shut down".
 - [ ] In `tc_td_config_loader.assemble_device_contract_ref_hex_str`, `f'{efc_cm:12X}'` pads with spaces, and the
   error message says "too long" for an input that is too short.

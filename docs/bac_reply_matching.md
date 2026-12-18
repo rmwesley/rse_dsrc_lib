@@ -1,8 +1,8 @@
 # BAC: matching replies to commands (design note)
 
-Status: decided (2026-12-18), being built. Code: `bac_l2/bac_l2_host2beacon.py`, `bac_l7/pertel_bac_l7.py`.
+Status: built (2026-12-18), tested on the TGBV. Code: `bac_l2/bac_l2_host2beacon.py`, `bac_l7/pertel_bac_l7.py`.
 Follows [bac_l2_resync.md](bac_l2_resync.md). TODO.md items it closes: "Responses are not matched to command
-IDs" (BAC L7) and probably "The transaction right after a BST timeout also times out" (`check`).
+IDs" (BAC L7, done) and probably "The transaction right after a BST timeout also times out" (`check`).
 
 ## How BAC works
 
@@ -40,15 +40,17 @@ sends a frame, `BacMsgReceiver` reads one. Only `BacHost` changes.
 
 1. **Match on the first byte.** `send_command_and_await_response` reads frames (the existing
    `_wait_for_transfer_req_from_dest` + `_receive_message`) until one starts with the command's code, within the
-   command's timeout. Every other frame is logged ("stale frame 0x.., dropped") and dropped. Two small functions:
-   `_is_reply_to(frame, command_code) -> bool` and `_await_reply(command_code, timeout) -> bytes`.
+   command's timeout. Every other frame is logged ("Stale frame 0x.. dropped") and dropped. Two small functions:
+   `is_reply_to(frame, command_code) -> bool` (module level) and `BacHost._await_reply(command_code, timeout)`.
 2. **Delete the queues** `MessageQueuesDict` and `async_response_queue_dict_by_command_id`: they only passed a
    frame from one function to the next, keyed by the command sent, which is why a late VST passed as the `04h`
    reply.
 3. **Delete dead code**: `async_message_loop` and `send_command_and_block_until_response` (unused), commented-out
    blocks, the duplicate `load_bac_l2_settings` in `ops1955_bac_l7.py`.
 
-Each step is its own commit, and each keeps the beacon working (tested on the TGBV).
+Each step is its own commit (8bf74a6, 5aaf4be, 2e22606, d9aaa69), each tested on the TGBV: after a restart the
+`16h` at start and the `01h`/`02h` polls got their replies with no error. `tools/restart_task.py` in rse_remote
+restarts the beacon service of a Task Scheduler setup.
 
 Dropped: a reader thread (too complex for no reason) and an `_is_repeat` check (a resent frame is already
 dropped as "not the reply"; it only matters for a same-code repeat, see Limits).
