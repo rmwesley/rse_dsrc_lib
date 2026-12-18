@@ -1,15 +1,4 @@
-import json
 from . import beacon_status, ops1955_discovery, pertel_bac_l7
-
-from ..globals import SETTINGS_DIR
-
-def load_bac_l2_settings(beacon_name:str):
-    with ( SETTINGS_DIR / "rse_drivers" / f"{beacon_name}.json" ).open('r') as bcm_cfg_file:
-        bcm_conf = json.load(bcm_cfg_file)
-        bac_l2_config = bcm_conf['bac_l2_config']
-        del bcm_conf
-
-        return bac_l2_config
 
 class Ops1955BacL7Exception(Exception):
     pass
@@ -17,8 +6,6 @@ class Ops1955BacL7Exception(Exception):
 class Ops1955BacL7(pertel_bac_l7.PertelBacL7):
     def __init__(self, *args, **kwargs):
         super().__init__("OPS1955", *args, **kwargs)
-
-        self.bac_l2_config = load_bac_l2_settings("OPS1955")
         self.mode: int | None = None        # last mode the beacon accepted (CD_MODE)
 
     def _serial_config(self) -> dict:
