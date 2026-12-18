@@ -152,19 +152,12 @@ class BacHost():
 
         bac_serial_wrapper_logger.info(f"Successfully initialized BAC L2 (serial protocol) handler!")
 
-        self.async_message_loop = asyncio.new_event_loop()
-
     def _serial_config(self) -> dict:
         """pyserial arguments for the beacon's port, as the settings file gives them. A driver may resolve them."""
         return self.bac_l2_config['beacon_host_serial_config']
 
     async def send_command(self, message_content:bytes, response_timeout:float|None=RESPONSE_TIMEOUT) -> bytes:
         return await self.send_command_and_await_response(message_content, response_timeout)
-
-    def send_command_and_block_until_response(self, message_content:bytes) -> bytes:
-        future = self.send_command_and_await_response(message_content)
-        response_content = self.async_message_loop.run_until_complete(future)
-        return response_content
 
     async def send_command_and_await_response(self, message_content:bytes, response_timeout:float|None=RESPONSE_TIMEOUT) -> bytes:
         """Send a command and return its reply. response_timeout=None waits forever (BST: no OBE yet)"""
@@ -318,7 +311,6 @@ class BacHost():
 
     def close(self):
         self.serial.close()
-        self.async_message_loop.close()
 
 class BacMsgTransfer():
     def __init__(self, bac_l2_conf, serial_instance: serial.Serial):
