@@ -33,6 +33,19 @@ A PC that ran an older version keeps its data in the checkout and the start fold
 `python -m rse_dsrc_lib.migrate_old_data --db <the transactions.db it used>` moves it (dry run first, `--apply` to
 move). rse_remote's installer runs it by itself when it finds such a database.
 
+## BAC (serial beacons: TGB/TGBV, OPS1955)
+The host talks to the beacon in request/response pairs: one command, then its reply, one command at a time
+(`BacHost.send_command`). That is the right design: BAC L7 is request/response, and every reply starts with the
+code of the command it answers [TGB_VOIE_DS Ind2A 4.1.2.5]. The "asynchronous" part is only BAC L2's ENQ/ACK
+handshake, where either side may start a transfer and the beacon resends a frame it saw no ACK for.
+
+So the host needs no reader thread and no message id. It needs two checks:
+- a reply is accepted only if its first byte is the code of the command it waits for; any other frame on the
+  line (a resent frame, a late VST, the reply to a command it gave up on) is stale: logged and dropped;
+- after a failed exchange the line is drained until quiet, so the next command starts clean.
+
+Details: [docs/bac_reply_matching.md](docs/bac_reply_matching.md), [docs/bac_l2_resync.md](docs/bac_l2_resync.md).
+
 ## Work on it
 ```
 py -m venv .venv

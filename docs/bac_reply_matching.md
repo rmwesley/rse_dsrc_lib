@@ -1,9 +1,8 @@
 # BAC: matching replies to commands (design note)
 
-Status: proposal (2026-12-18), no code changed. Code: `bac_l2/bac_l2_host2beacon.py`, `bac_l7/pertel_bac_l7.py`.
+Status: decided (2026-12-18), being built. Code: `bac_l2/bac_l2_host2beacon.py`, `bac_l7/pertel_bac_l7.py`.
 Follows [bac_l2_resync.md](bac_l2_resync.md). TODO.md items it closes: "Responses are not matched to command
-IDs" (BAC L7), probably "The transaction right after a BST timeout also times out" (`check`), and in stage 2
-"Blocking calls in async code".
+IDs" (BAC L7) and probably "The transaction right after a BST timeout also times out" (`check`).
 
 ## How BAC works
 
@@ -30,41 +29,34 @@ line breaks the exchange or, worse, passes as the answer:
 | a late VST after a BST timeout (`04h` stopped it) | read as the `04h` reply | TODO "Responses are not matched" |
 | a reply to a command we gave up on | read as the next command's reply | possible after any timeout |
 
-## The design: two layers in the same driver
+## Decision (Wesley, 2026-12-18)
 
-No new driver: the same BAC protocol, the jobs split by layer.
+Request/response pairs are the right design: BAC L7 is request/response, and the "asynchronous" part is only
+L2's ENQ/ACK handshake. So no reader thread, no new layers and no message id. The host checks that a frame is
+the reply it waits for, and drops stale ones. The existing classes already are the L2 layer: `BacMsgTransfer`
+sends a frame, `BacMsgReceiver` reads one. Only `BacHost` changes.
 
-**L2 link (frames only, knows nothing about commands)**
-- `_send_frame(content)`: ENQ / ACK (with the conflict rule), frame, ACK, EOT. Today's `_send_request_message`.
-- `_read_frame() -> bytes`: the beacon's ENQ, our ACK, the frame, CRC check, ACK, EOT. Today's
-  `_receive_response_message` body, without the queue.
-- `_is_repeat(frame) -> bool`: the frame equals the last frame we ACKed and comes within the beacon's
-  retransmission time. A repeat is ACKed (so the beacon stops) and dropped.
+## The change
 
-**L7 matching (commands, knows nothing about ENQ/ACK)**
-- One pending command at a time, as today (the caller awaits it).
-- `_frame_answers(frame, command_code) -> bool`: `frame[0] == command_code`.
-- `_await_reply(command_code, timeout)`: reads frames until one answers the pending command or the timeout
-  ends; every other frame is logged ("late or unsolicited 0x.., dropped") and dropped.
-- `send_command_and_await_response` = `_send_frame` then `_await_reply`; on any error, `_resync_line()` as now.
+1. **Match on the first byte.** `send_command_and_await_response` reads frames (the existing
+   `_wait_for_transfer_req_from_dest` + `_receive_message`) until one starts with the command's code, within the
+   command's timeout. Every other frame is logged ("stale frame 0x.., dropped") and dropped. Two small functions:
+   `_is_reply_to(frame, command_code) -> bool` and `_await_reply(command_code, timeout) -> bytes`.
+2. **Delete the queues** `MessageQueuesDict` and `async_response_queue_dict_by_command_id`: they only passed a
+   frame from one function to the next, keyed by the command sent, which is why a late VST passed as the `04h`
+   reply.
+3. **Delete dead code**: `async_message_loop` and `send_command_and_block_until_response` (unused), commented-out
+   blocks, the duplicate `load_bac_l2_settings` in `ops1955_bac_l7.py`.
 
-What stays: one command at a time; the resync after a failure; the per-command `RESPONSE_TIMEOUT`.
+Each step is its own commit, and each keeps the beacon working (tested on the TGBV).
 
-## Stages
-
-1. **Match on the first byte, same threading.** Add `_frame_answers` and `_await_reply` around today's reads;
-   key nothing by the requested id any more. Small, testable on the fake serial port of
-   `tests/test_bac_l2_resync.py` (replay: a resent `02h` reply, then the real `01h` reply: the `01h` call must
-   return the `01h` reply). Then `_is_repeat`.
-2. **One reader.** A thread owns the port's reads and puts whole frames in a queue; `_await_reply` awaits the
-   queue. This removes the blocking `serial.read` calls from the event loop (TODO "Blocking calls in async
-   code") and lets VSTs and unsolicited frames arrive while nothing is pending. Bigger: only after stage 1 runs
-   on both beacons.
+Dropped: a reader thread (too complex for no reason) and an `_is_repeat` check (a resent frame is already
+dropped as "not the reply"; it only matters for a same-code repeat, see Limits).
 
 ## Limits
 
 - A stale frame with the **same** code as the pending command (an old `02h` while a new `02h` waits) passes as
-  the answer. Harm: slightly old data. `_is_repeat` and the resync make it rare; a message id would be the only
+  the answer. Harm: slightly old data. The resync makes it rare; a message id would be the only
   full fix, and BAC has none.
 - Matching by code needs the code table to be right: `check` TODO "Command 0x17 strips 1 byte while 0x03 strips
   2" before relying on `17h` replies.
@@ -73,6 +65,6 @@ What stays: one command at a time; the resync after a failure; the per-command `
 
 1. Does the TGB/TGBV send frames on its own besides the VST (alarms, `send_OK_state_alarms` in the GEA DLL
    settings)? Which codes? Ind2A, NTLOG0156D (DLLPM), NTLOG0226B (DLLBM).
-2. The beacon's retransmission time and retry count after a missing ACK (bounds for `_is_repeat`) and the
+2. The beacon's retransmission time and retry count after a missing ACK and the
    allowed T1 / T2 range (TODO "TGBV BAC L2 timers").
 3. The OPS1955: does it repeat frames and start transfers the same way [Bed-47000000325-04 2.1]?
