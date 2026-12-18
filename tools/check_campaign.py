@@ -76,8 +76,16 @@ async def already_stopped():
     return [result async for result in Campaign(FakeRunner(), Cycle(['TIS']), PROFILES).run(stop)] == []
 
 
+
+async def ends_after_the_count():
+    """A test campaign: 2 loops of 2 TDs end by themselves, with no pause after the last transaction."""
+    campaign = Campaign(FakeRunner(), Cycle(['TIS', 'DE']), PROFILES, pause_s=0.2)
+    start = time.monotonic()
+    results = [f'{r.td}:{r.outcome}' async for r in campaign.run(asyncio.Event(), transactions=4)]
+    return results == ['TIS:ok', 'DE:error', 'TIS:ok', 'DE:error'] and time.monotonic() - start < 0.8
+
 CASES = [goes_on_after_errors, silent_by_default, beeps_when_asked, pauses_between_transactions,
-         stops_during_the_pause, already_stopped]
+         stops_during_the_pause, already_stopped, ends_after_the_count]
 
 
 async def run_cases() -> bool:

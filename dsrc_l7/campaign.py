@@ -1,4 +1,4 @@
-"""Run transactions one after the other, until told to stop."""
+"""Run transactions one after the other: until told to stop, or a given number (a test)."""
 import asyncio
 import logging
 from collections.abc import AsyncGenerator, Mapping
@@ -26,10 +26,18 @@ class Campaign:
         self.pause_s = pause_s
         self.set_mmi = set_mmi
 
-    async def run(self, stop: asyncio.Event) -> AsyncGenerator[TransactionResult, None]:
-        """Give one result per transaction. `stop` ends the campaign between two transactions, also in the pause."""
+    async def run(self, stop: asyncio.Event,
+                  transactions: int | None = None) -> AsyncGenerator[TransactionResult, None]:
+        """Give one result per transaction. `stop` ends the campaign between two transactions, also in the pause.
+
+        transactions: end after this many, with no pause after the last (a test). None: until `stop` (toll charging).
+        """
+        done = 0
         while not stop.is_set():
             yield await self._run_next()
+            done += 1
+            if done == transactions:
+                return
             try:
                 await asyncio.wait_for(stop.wait(), self.pause_s)
             except TimeoutError:
