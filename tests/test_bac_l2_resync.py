@@ -71,3 +71,16 @@ def test_a_failed_exchange_leaves_a_quiet_line_and_still_fails():
     with pytest.raises(BacL2Exception, match="DLE/STX"):
         asyncio.run(host.send_command_and_await_response(bytes([0x01])))
     assert not port.chunks          # the junk is gone: the next command starts clean
+
+
+def test_a_missing_eot_is_logged_before_it_raises(caplog):
+    receiver = bac_l2_host2beacon.BacMsgReceiver.__new__(bac_l2_host2beacon.BacMsgReceiver)
+    receiver.serial_instance, receiver.EOT_CHAR_TIMEOUT = FakeSerial([ENQ]), 0.017
+    logger = bac_l2_host2beacon.bac_serial_wrapper_logger
+    logger.addHandler(caplog.handler)       # the lib's logger does not propagate
+    try:
+        with pytest.raises(BacL2Exception, match="non-EOT"):
+            receiver._receive_eot_char()
+    finally:
+        logger.removeHandler(caplog.handler)
+    assert "Expected EOT (0x04) after the message, got 0x05" in caplog.text

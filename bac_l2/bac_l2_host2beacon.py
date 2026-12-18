@@ -507,6 +507,8 @@ class BacMsgReceiver():
         received_char = self.serial_instance.read(1)
         if received_char == EOT:
             return True
+        bac_serial_wrapper_logger.error(f'Expected EOT (0x04) after the message, got 0x{received_char.hex().upper()} '
+                                        f'(empty: nothing within {self.EOT_CHAR_TIMEOUT:.3f} s)')
         raise BacL2Exception(f'Received non-EOT char ({received_char}) after end of message reception!!')
 
     def receive_message(self):
