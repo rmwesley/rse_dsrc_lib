@@ -115,13 +115,9 @@ def unescape_dle_in_message_content(message_content:ByteString) -> ByteString:
         unescaped_message_content.append(char_int)
     return unescaped_message_content
 
-# Default values are empty Queues instead of None!!
-# We will use this to get one response queue per Command ID
-class MessageQueuesDict(dict):
-    def __getitem__(self, key) -> asyncio.Queue:
-        if key not in self:
-            dict.__setitem__(self, key, asyncio.Queue())
-        return dict.__getitem__(self, key)
+def is_reply_to(frame: ByteString, command_code: int) -> bool:
+    """A BAC L7 reply starts with the code of the command it answers (TGB_VOIE_DS Ind2A 4.1.2.5)."""
+    return len(frame) > 0 and frame[0] == command_code
 
 # Remember to increase the timeouts if you are sniffing the serial line!!
 # Otherwise, use the values set above
@@ -157,9 +153,6 @@ class BacHost():
         bac_serial_wrapper_logger.info(f"Successfully initialized BAC L2 (serial protocol) handler!")
 
         self.async_message_loop = asyncio.new_event_loop()
-        # Queue of responses awaiting to be gotten by the respective callers.
-        # I made this a queue so requests can await for their respective response to arrive.
-        self.async_response_queue_dict_by_command_id = MessageQueuesDict()
 
     def _serial_config(self) -> dict:
         """pyserial arguments for the beacon's port, as the settings file gives them. A driver may resolve them."""
@@ -174,19 +167,25 @@ class BacHost():
         return response_content
 
     async def send_command_and_await_response(self, message_content:bytes, response_timeout:float|None=RESPONSE_TIMEOUT) -> bytes:
-        """Send message and await a response from Beacon. response_timeout=None waits forever (BST: no OBE yet)"""
-        command_id = message_content[0]
-        command_response_queue = self.async_response_queue_dict_by_command_id[command_id]
-
+        """Send a command and return its reply. response_timeout=None waits forever (BST: no OBE yet)"""
         try:
             self._send_request_message(message_content)
-            await self._receive_response_message(command_id, response_timeout)
+            return await self._await_reply(message_content[0], response_timeout)
         except Exception:
             self._resync_line()     # this command fails; the next one starts on a quiet line
             raise
 
-        response_content = await command_response_queue.get()
-        return response_content
+    async def _await_reply(self, command_code:int, response_timeout:float|None) -> bytes:
+        """Read frames until the reply to command_code comes, within response_timeout; drop the others (stale: a
+        resent frame, a late VST, the reply to a command given up on). docs/bac_reply_matching.md"""
+        deadline = None if response_timeout is None else time.monotonic() + response_timeout
+        while True:
+            remaining = None if deadline is None else max(deadline - time.monotonic(), 0.0)
+            frame = await self._receive_response_message(remaining)
+            if is_reply_to(frame, command_code):
+                return frame
+            bac_serial_wrapper_logger.warning(f'Stale frame 0x{frame[:16].hex().upper()} dropped while waiting for '
+                                              f'the reply to 0x{command_code:02X}')
 
     def _send_request_message(self, message_content:bytes):
         """Send a message to beacon.
@@ -194,17 +193,10 @@ class BacHost():
         self._send_request_to_transfer_msg_to_dest()
         self._transfer_message(message_content)
 
-    async def _receive_response_message(self, command_id:int, response_timeout:float|None=RESPONSE_TIMEOUT):
-        response_queue = self.async_response_queue_dict_by_command_id[command_id]
-
-        response_content = b''
+    async def _receive_response_message(self, response_timeout:float|None=RESPONSE_TIMEOUT) -> bytes:
+        """The next frame the beacon sends, within response_timeout."""
         await self._wait_for_transfer_req_from_dest(response_timeout=response_timeout)
-        response_content = self._receive_message()
-
-        await response_queue.put(response_content)
-        # except TimeoutError as exc:
-        #     bac_serial_wrapper_logger.error('[BAC L2] Timeout: No serial response from beacon!')
-        #     raise exc
+        return self._receive_message()
 
     # Host transfers a message
     def _transfer_message(self, message_content:bytes):

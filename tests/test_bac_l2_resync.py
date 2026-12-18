@@ -35,7 +35,6 @@ def host_on(port: FakeSerial) -> BacHost:
     host = BacHost.__new__(BacHost)        # no port opened, no settings file read
     host.serial = port
     host.receiver = SimpleNamespace(EOT_CHAR_TIMEOUT=1000 / 115200 * 2)     # TGBV: T1 + T2 = 17 ms
-    host.async_response_queue_dict_by_command_id = bac_l2_host2beacon.MessageQueuesDict()
     return host
 
 
@@ -84,3 +83,36 @@ def test_a_missing_eot_is_logged_before_it_raises(caplog):
     finally:
         logger.removeHandler(caplog.handler)
     assert "Expected EOT (0x04) after the message, got 0x05" in caplog.text
+
+
+def test_a_reply_is_the_frame_with_the_command_code():
+    assert bac_l2_host2beacon.is_reply_to(bytes([0x01, 0x00]), 0x01)
+    assert not bac_l2_host2beacon.is_reply_to(bytes([0x02, 0x00]), 0x01)
+    assert not bac_l2_host2beacon.is_reply_to(b'', 0x01)
+
+
+def test_stale_frames_are_dropped_until_the_reply_comes():
+    """The incident's resent 02h reply, then a late VST (03h), then the 01h reply the host waits for."""
+    host = host_on(FakeSerial([]))
+    frames = [bytes.fromhex("02F3E2E0"), bytes.fromhex("0300AABB"), bytes.fromhex("01000100")]
+
+    async def next_frame(response_timeout):
+        return frames.pop(0)
+    host._receive_response_message = next_frame
+    assert asyncio.run(host._await_reply(0x01, 5.0)) == bytes.fromhex("01000100") and not frames
+
+
+def test_the_reply_timeout_covers_the_stale_frames_too():
+    host = host_on(FakeSerial([]))
+    timeouts = []
+
+    async def stale_frame(response_timeout):
+        timeouts.append(response_timeout)
+        if response_timeout == 0.0:
+            raise BacL2Exception("No response from beacon")
+        await asyncio.sleep(0.02)
+        return bytes([0x03, 0x00])
+    host._receive_response_message = stale_frame
+    with pytest.raises(BacL2Exception):
+        asyncio.run(host._await_reply(0x01, 0.05))
+    assert timeouts[0] == pytest.approx(0.05, abs=0.01) and timeouts[-1] == 0.0
