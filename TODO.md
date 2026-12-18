@@ -139,7 +139,8 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
   [pertel_bac_l7.py:258-265](bac_l7/pertel_bac_l7.py#L258-L265)
 - [ ] **Responses are not matched to command IDs.** The queue key is the requested ID, so a late 0x03 (VST) reply
   after a BST timeout is read as the 0x04 reply. Check `response[0]`.
-  [bac_l2_host2beacon.py:165-191](bac_l2/bac_l2_host2beacon.py#L165-L191)
+  [bac_l2_host2beacon.py:165-191](bac_l2/bac_l2_host2beacon.py#L165-L191). Design (L2 frames, L7 matching on
+  the first byte, two stages): [docs/bac_reply_matching.md](docs/bac_reply_matching.md)
 - [ ] **OPS1955 raises UnboundLocalError** when `release_command_config` is neither `UI` nor `ACn`.
   [ops1955_bac_l7.py:110-115](bac_l7/ops1955_bac_l7.py#L110-L115)
 - [ ] **`close_and_update_beacon_driver` returns a coroutine that is never awaited**, and the caller throws the
