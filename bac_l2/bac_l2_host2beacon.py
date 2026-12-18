@@ -178,8 +178,12 @@ class BacHost():
         command_id = message_content[0]
         command_response_queue = self.async_response_queue_dict_by_command_id[command_id]
 
-        self._send_request_message(message_content)
-        await self._receive_response_message(command_id, response_timeout)
+        try:
+            self._send_request_message(message_content)
+            await self._receive_response_message(command_id, response_timeout)
+        except Exception:
+            self._resync_line()     # this command fails; the next one starts on a quiet line
+            raise
 
         response_content = await command_response_queue.get()
         return response_content
@@ -283,6 +287,13 @@ class BacHost():
                 break
             dropped += chunk
         return dropped
+
+    def _resync_line(self):
+        """After a failed exchange, drop what the beacon still sends (a resent message, repeated ENQs) until the
+        line is quiet for at least T1 + T2 and RESYNC_MIN_QUIET_S (docs/bac_l2_resync.md)."""
+        dropped = self._drain_line(max(self.receiver.EOT_CHAR_TIMEOUT, RESYNC_MIN_QUIET_S))
+        bac_serial_wrapper_logger.warning(f'Line resynced after a failed exchange, {len(dropped)} bytes dropped: '
+                                          f'0x{dropped[:64].hex().upper()}')
 
     async def _wait_for_transfer_req_from_dest(self, unblock_delay=None, response_timeout:float|None=RESPONSE_TIMEOUT):
         """Wait function to read 1 byte from serial port."""
