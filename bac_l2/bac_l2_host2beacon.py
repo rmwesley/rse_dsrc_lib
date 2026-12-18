@@ -66,10 +66,6 @@ MAX_MSG_TRANSFER_RETRIES = 8
 # Seconds to wait for the answer to a command. The slowest one seen on a TGBV is 1.3 s (mode change)
 RESPONSE_TIMEOUT = 5.0
 
-# SOURCE_MAX_RESPONSE_MAX_UNIT_INTERVALS = 2000
-# DEST_MAX_REQUEST_MAX_UNIT_INTERVALS = 2000
-# SOURCE_TRANSMISSION_MAX_INTERVALS = 4000
-
 def escape_dle_in_message_content(message_content:bytes) -> bytearray:
     escaped_message_content = bytearray()
     for char_int in message_content:
@@ -119,10 +115,8 @@ def is_reply_to(frame: ByteString, command_code: int) -> bool:
     """A BAC L7 reply starts with the code of the command it answers (TGB_VOIE_DS Ind2A 4.1.2.5)."""
     return len(frame) > 0 and frame[0] == command_code
 
-# Remember to increase the timeouts if you are sniffing the serial line!!
-# Otherwise, use the values set above
-# T1_FOR_1_BAUD = 20000
-# T2_FOR_1_BAUD = 20000
+# Sniffing the serial line? Raise the T1/T2 timers (SOURCE_MAX_RESPONSE_MAX_UNIT_INTERVALS,
+# DEST_MAX_REQUEST_MAX_UNIT_INTERVALS, e.g. to 20000) in default_settings/rse_drivers/<beacon>.json
 class BacHost():
     def __init__(self, beacon_name:str, *args, **kwargs):
         """Initialize serial communication (inherited from SerialBase).
@@ -198,14 +192,7 @@ class BacHost():
 
     # Host receives a message
     def _receive_message(self) -> ByteString:
-        unescaped_response_content = self.receiver.receive_message()
-        # Responses NOT always come with an error code byte!!
-        # error_code_int = unescaped_response_content[1]
-        # if error_code_int != 0:
-        #     bac_serial_wrapper_logger.debug(f'BAC L2 error code (0x{error_code_int:02X}) present!!')
-        # else:
-        #     bac_serial_wrapper_logger.debug(f'BAC L2 OK response, error code is (0x{error_code_int:02X}).')
-        return unescaped_response_content
+        return self.receiver.receive_message()
 
     def _beacon_resolve_enq_conflict(self):
         self._send_request_to_transfer_msg_to_dest()
@@ -233,8 +220,6 @@ class BacHost():
         self.serial.timeout = self.TRANSFER_REQUEST_TIMEOUT
 
         received_char = b''
-
-        # no_ack_count = 0
         transfer_request_counter = 0
         while received_char != ACK:
             # Contention (ENQ conflict) resolution for Host
@@ -256,8 +241,6 @@ class BacHost():
 
         self.serial.timeout = timeout_delay
         received_char = self.serial.read(size)
-        # if received_char == b'':
-        #     raise TimeoutError(f'Received no char from COM serial port after {timeout_delay} seconds!')
 
         self.serial.timeout = previous_timeout_value
         return received_char
@@ -298,8 +281,6 @@ class BacHost():
             # Sleep this process so other async tasks can be executed!
             await asyncio.sleep(0.1)
 
-        # if received_char == b'':
-        #     raise BacL2Exception('Received null byte! Set timeout to None!!!')
         if received_char == EOT:
             bac_serial_wrapper_logger.debug('[BAC L2] Received EOT instead of ENQ!! A message was lost!')
             return False
@@ -358,10 +339,6 @@ class BacMsgTransfer():
 
         bac_serial_wrapper_logger.debug(f'Sending EOT char (0x04) to beacon (End Of Transmission)...')
         self.serial_instance.write(EOT)
-
-    # def transfer_and_receive_message(self, message_content:bytes) -> bytes:
-    #     self.transfer_message(message_content)
-    #     return self.read_message()
 
 class BacMsgReceiver():
     def __init__(self, bac_l2_conf, serial_instance: serial.Serial):
@@ -462,11 +439,6 @@ class BacMsgReceiver():
             self._wait_for_message_start_header()
             raw_received_msg_with_dle_etx = self._read_message_content_until_dle_etx()
 
-            # crc1 = self.serial_instance.read(1) + self.serial_instance.read(1)
-            # crc1 = self.serial_instance.read(2)
-            # crc2 = self.serial_instance.read(1)
-            # crc_bytes = crc1 + crc2
-            # print(self.serial_instance.read(1))
             crc_bytes = self.serial_instance.read(2)
             bac_serial_wrapper_logger.debug(f'Received CRC16: 0x{crc_bytes.hex().upper()}')
 
