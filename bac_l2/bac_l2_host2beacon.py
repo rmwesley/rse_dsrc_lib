@@ -58,6 +58,10 @@ ETX = bytes([0x03]) # End of message
 CONTROL_CHARS = [ENQ, ACK, NAK, EOT, DLE, STX, ETX]
 
 MAX_TRANSFER_REQ_RETRIES = 255
+# Resync after a failed exchange (docs/bac_l2_resync.md): drop what arrives until the line is quiet this long
+RESYNC_MIN_QUIET_S = 0.25
+DRAIN_CHUNK = 4096          # bytes asked per read; each read waits the whole quiet window
+MAX_DRAIN_ROUNDS = 40       # a beacon that never stops talking cannot hang the host (40 x 0.25 s = 10 s)
 MAX_MSG_TRANSFER_RETRIES = 8
 # Seconds to wait for the answer to a command. The slowest one seen on a TGBV is 1.3 s (mode change)
 RESPONSE_TIMEOUT = 5.0
@@ -268,6 +272,17 @@ class BacHost():
 
         self.serial.timeout = previous_timeout_value
         return received_char
+
+    def _drain_line(self, quiet_s: float) -> bytes:
+        """Read and drop what arrives until the line has been quiet for quiet_s; return the bytes dropped.
+        At most MAX_DRAIN_ROUNDS reads."""
+        dropped = b''
+        for _ in range(MAX_DRAIN_ROUNDS):
+            chunk = self.read_with_timeout(DRAIN_CHUNK, timeout_delay=quiet_s)
+            if not chunk:
+                break
+            dropped += chunk
+        return dropped
 
     async def _wait_for_transfer_req_from_dest(self, unblock_delay=None, response_timeout:float|None=RESPONSE_TIMEOUT):
         """Wait function to read 1 byte from serial port."""
