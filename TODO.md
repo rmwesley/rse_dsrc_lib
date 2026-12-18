@@ -49,10 +49,17 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
   [bac_l2_host2beacon.py:430-454](bac_l2/bac_l2_host2beacon.py#L430-L454)
 - [ ] **`_wait_for_transfer_req_from_dest` returns `False` on EOT**, but the caller ignores the result and reads a
   message anyway. [bac_l2_host2beacon.py:188-189](bac_l2/bac_l2_host2beacon.py#L188-L189)
+- [x] **The line never recovered after a failed exchange**: leftover bytes failed every exchange after it (TGBV,
+  2026-12-17, 40 minutes). `_resync_line()` now drains the line after a failure.
+  [docs/bac_l2_resync.md](docs/bac_l2_resync.md)
+- [ ] **The TGBV BAC L2 timers are 1000 bit-times** (8.7 ms at 115200 baud): one host stall misses them.
+  `check` the allowed T1 / T2 range in TGB_VOIE_DS_Ind2A, then widen them in `default_settings/rse_drivers/TGBV.json`.
+  [docs/bac_l2_resync.md](docs/bac_l2_resync.md)
 
 ### Transaction flow and persistence
 - [ ] **The transaction right after a BST timeout also times out** (seen on the TGBV beacon: TIS, DE, TIS, TIS gives
-  ok, timeout, timeout, ok). A campaign that mixes EFC and CCC domains loses transactions. Cause unknown.
+  ok, timeout, timeout, ok). A campaign that mixes EFC and CCC domains loses transactions. Cause unknown; `check`
+  again now that a failed exchange resyncs the line (a late VST left on the line would explain it).
   [dsrc_l7_rse.py](dsrc_l7/dsrc_l7_rse.py), `try_to_start_bst_emission_and_await_vst`
 - [ ] **The persistence search raises KeyError** when an `actionRequest` does not get an `actionResponse` back,
   and when a GET has no `attrIdList` (the field is OPTIONAL).

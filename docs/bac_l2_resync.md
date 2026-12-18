@@ -1,6 +1,6 @@
 # BAC L2: resynchronising the line after a failed exchange
 
-Status: plan (2026-12-18). Code: `bac_l2/bac_l2_host2beacon.py`.
+Status: built (2026-12-18). Code: `bac_l2/bac_l2_host2beacon.py`.
 
 ## The incident (TGBV on PCP-5CD0283281, 2026-12-17)
 
@@ -27,17 +27,25 @@ One missed exchange should cost one failed command. It costs everything after it
 line: bytes left from the failed exchange (resent messages, the beacon's repeated ENQs) are read as the start of
 the next one, which fails too and leaves more bytes behind.
 
-## The fix (plan)
+## The fix
 
 New functions, each with one job; the existing exchange functions keep their logic.
 
-1. `BacHost._drain_line(quiet_s) -> bytes`: read and drop whatever arrives until the line has been quiet for
-   `quiet_s`; return the bytes dropped (bounded, so a beacon that never stops talking cannot hang the host).
-2. `BacHost._resync_line()`: log, then drain with a quiet window of at least T1 + T2 and at least
-   `RESYNC_MIN_QUIET_S`, long enough for the beacon to give up its retries.
-3. `send_command_and_await_response` calls `_resync_line()` when the exchange raises, then raises again: the
-   command still fails, the next one starts on a clean line.
-4. `_receive_eot_char` logs the char it got before raising.
+1. `BacHost._drain_line(quiet_s) -> bytes`: reads and drops whatever arrives until a whole `quiet_s` read
+   returns nothing; returns the bytes dropped. At most `MAX_DRAIN_ROUNDS` (40) reads, so a beacon that never stops
+   talking cannot hang the host (10 s at 0.25 s).
+2. `BacHost._resync_line()`: drains with a quiet window of `max(T1 + T2, RESYNC_MIN_QUIET_S)` (0.25 s; the
+   TGBV's T1 + T2 is 17 ms, shorter than the beacon's retries), then logs a WARNING with the count and the first
+   64 bytes dropped: "Line resynced after a failed exchange, N bytes dropped: 0x...".
+3. `send_command_and_await_response` calls `_resync_line()` when the exchange raises any `Exception`, then raises
+   it again: the command still fails, the next one starts on a quiet line. A failed command costs 0.25 s more.
+4. `_receive_eot_char` logs an ERROR with the char that came instead of the EOT (empty: nothing within T1 + T2).
+
+Tests: `tests/test_bac_l2_resync.py` replays the incident's junk (the resent `02h` reply, 300 ENQs, an ACK) on a
+fake serial port; no beacon needed.
+
+On the RSE host: a resync shows as the WARNING above in `logs\beacon_logs\<date>_bac_l2.log`. The running beacon
+service keeps the old code until it restarts.
 
 Not in this fix:
 - Wider TGBV timers: `check` the allowed T1 / T2 range in TGB_VOIE_DS_Ind2A before changing the settings.
