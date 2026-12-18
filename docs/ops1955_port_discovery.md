@@ -238,6 +238,12 @@ Each names what was checked and what to do:
 - `beacon_host_serial_config differs from the Kapsch service's [BAC]: baudrate 9600 (Kapsch ini: 115200). Make
   OPS1955.json match it.`
 
+## 6. Getting the Kapsch install into this state
+
+Adding the BAC interface (Layer7 + BacInterface) to an installed Kapsch product, and putting back a missing
+[BAC] section, is RSE host setup, not beacon code: rse_remote's `docs/kapsch_ops1955_setup.md` and its
+`tools/kapsch_ops1955_setup.py`. `check_ops1955_port` above tells when the host is ready.
+
 ## Open questions (need Kapsch documents)
 
 1. Answered: the Kapsch installer installs com0com. Its MSI ("Kapsch OPS1955 CEN Installation" 03.01.00.84.3,
