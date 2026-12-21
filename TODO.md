@@ -14,6 +14,30 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
 
 ---
 
+## Do first: vendor code outside the drivers
+
+Priority (Wesley, 2026-12-21): clean this before a new feature or a third beacon, or each one adds to the mess. The rule
+is in [docs/drivers.md](docs/drivers.md). All in `dsrc_l7/dsrc_l7_rse.py` unless said otherwise. One commit per item,
+in this order; behaviour stays the same except where an item says so.
+
+- [ ] **`check_and_update_beacon_state` tests the beacon's name**: for the OPS1955 it does `pass`, so a stopped OPS1955
+      is not noticed there. Give each driver `check_ready()`, which raises when the beacon is not Transparent. This
+      changes the OPS1955's behaviour: test it on the real beacon.
+- [ ] **`get_rse_driver` has one `if` per model**, next to the `RSE_DRIVERS` table that already maps them. Give each
+      driver an async `setup()` (nothing on the TGBV, the DSRC settings on the OPS1955), awaited by the caller. This also
+      removes the `asyncio.run` in the OPS1955's creation (P1, "Startup") and the thread in `reconnect()`.
+- [ ] **`dsrc_l7` calls the driver's private methods**: `_pertel_start_bst_emission_and_await_vst`,
+      `_pertel_stop_bst_emission`, `_pertel_send_dsrc_l7_command_with_close_transaction_option`,
+      `_pertel_get_communication_count`, `_is_transaction_in_progress`. Give them public names that say what they do
+      (`start_bst`, `stop_bst`, `send_dsrc`, ...), without the protocol's name.
+- [ ] **Beacon codes in `dsrc_l7`**: the mode codes in `change_trx_mode` and `shutdown_beacon` (`0x00`, `0x01`, `0x03`)
+      and `pertel_beacon_state_description`. Move them to `PertelBacL7`; `dsrc_l7` passes a mode's name.
+- [ ] **The type of `bac_l7_driver`** lists the two models. Once the names above are public, type it with the base class.
+- [ ] **Outside this repository**: `rse_remote/beacon_service.py` reads the counters and hides every error, because the
+      OPS1955 has none. Its driver already says so (`NotImplementedError`): catch only that, so a real error is seen.
+
+---
+
 ## P1: crashes, hangs, data loss
 
 ### Startup

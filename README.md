@@ -44,6 +44,7 @@ So the host needs no reader thread and no message id. It needs two checks:
   line (a resent frame, a late VST, the reply to a command it gave up on) is stale: logged and dropped;
 - after a failed exchange the line is drained until quiet, so the next command starts clean.
 
+Where vendor code goes, and why: [docs/drivers.md](docs/drivers.md).
 Details: [docs/bac_reply_matching.md](docs/bac_reply_matching.md), [docs/bac_l2_resync.md](docs/bac_l2_resync.md).
 
 ## Work on it
