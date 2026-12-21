@@ -4,11 +4,12 @@ import asyncio
 import pytest
 
 from rse_dsrc_lib.bac_l7.beacon_commands import BeaconCommandRefused
+from rse_dsrc_lib.bac_l7.beacon_status import decode_version_and_config
 from rse_dsrc_lib.dsrc_l7.dsrc_l7_rse import RSE_DRIVERS, beacon_commands
 
 STOPPED, TRANSPARENT = b"\x00\x00", b"\x00\x01"
 CONFIG_16H = {      # Ind2A p.45; Bed-47000000325-04 p.122-123
-    "TGBV": b"\x16\x00TGBV#V1.2\x00" + bytes.fromhex("000700000001" "00000000" "0500" "0200" "01" "0700") + bytes(11),
+    "TGBV": b"\x16\x00TGBV#V1.2\x00" + bytes.fromhex("000700000001" "00000000" "1388" "012C" "01" "0007") + bytes(11),
     "OPS1955": b"\x16\x00Kapsch 04.00.00\x00" + bytes(12) + b"\x01\x00\x07" + bytes(13),
 }
 REPLIES = {
@@ -45,6 +46,14 @@ def driver_of(beacon, **replies):
         return answers[message_content[0]]
     driver.send_command = send_command
     return driver
+
+
+def test_the_16h_reply_of_a_real_tgbv():
+    """Read on 2026-12-21, just after a reset: a BST every 5 ms, on a 115200 baud link."""
+    config = decode_version_and_config(b"\x16\x00GEA_CATL_TGB_V1_3#\x00" + bytes(10)
+                                       + bytes.fromhex("1388 012C 01 0007") + bytes(11))
+    assert (config.version, config.beacon_id) == ("GEA_CATL_TGB_V1_3#", "000000000000")
+    assert (config.bst_period_ms, config.frequency, config.bac_speed_baud) == (5, "F1 5.7975 GHz", 115200)
 
 
 def test_every_command_listed_has_its_case_here():

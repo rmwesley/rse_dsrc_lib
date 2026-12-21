@@ -99,13 +99,14 @@ def decode_version_and_config(reply: bytes) -> VersionAndConfig:
     rest = reply[end + 1:]
     if len(rest) < 17:
         raise ValueError(f'16h reply too short after the version: {len(rest)} bytes')
-    # The byte order of the 2-byte fields is not stated (p.45): little-endian like the counters (p.38). Check on a beacon
-    word = lambda i: int.from_bytes(rest[i:i + 2], 'little')
+    # Ind2A p.45 does not state the byte order, and says milliseconds. A TGBV (GEA_CATL_TGB_V1_3, 2026-12-21) sends
+    # 13 88h for its 5 ms and 00 07h on a 115200 baud link: big-endian, microseconds
+    word = lambda i: int.from_bytes(rest[i:i + 2], 'big')
     return VersionAndConfig(
         return_code=0x00,
         version=version,
         beacon_id=rest[0:6].hex().upper(),
-        bst_period_ms=word(10),
+        bst_period_ms=word(10) // 1000,
         ac_timeout_retries=word(12),
         frequency=FREQUENCIES.get(rest[14], f'unknown {rest[14]:02X}h'),
         bac_speed_baud=BAC_SPEEDS.get(word(15)),

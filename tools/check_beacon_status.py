@@ -19,8 +19,8 @@ COUNTERS = (bytes([0x02]) + bytes(10)                              # last-OBE co
             + b''.join(n.to_bytes(2, 'little') for n in (1, 2, 3, 4, 5, 6, 7, 8, 513)))
 VERSION_REPLY = (bytes([0x16, 0x00]) + b'TGBV#V1.2#FPGA 3\x00'
                  + bytes.fromhex('0007 00000001') + bytes(4)       # BeaconID, reserved
-                 + (5).to_bytes(2, 'little') + (2).to_bytes(2, 'little') + bytes([0x03])
-                 + (7).to_bytes(2, 'little') + bytes(11))
+                 + (5000).to_bytes(2, 'big') + (2).to_bytes(2, 'big') + bytes([0x03])
+                 + (7).to_bytes(2, 'big') + bytes(11))
 # Bed-47000000325-04 p.122-123: version, 12 unused, channel, baud rate 0007h, 13 unused
 OPS_VERSION_REPLY = (bytes([0x16, 0x00]) + b'Kapsch TrafficCom AG - Layer7 - version 04.00.00\x00'
                      + bytes(12) + bytes([0x02]) + bytes([0x00, 0x07]) + bytes(13))
