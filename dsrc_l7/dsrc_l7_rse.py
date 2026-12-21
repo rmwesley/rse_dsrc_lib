@@ -17,6 +17,7 @@ from custom_its_decoders import custom_its_per_decoders
 
 from ..globals import LOG_DIR, RSE_HOST_UUID_PATH, SETTINGS_DIR
 from ..bac_l7 import ops1955_bac_l7, pertel_bac_l7, tgbv_bac_l7
+from ..bac_l7.beacon_commands import BeaconCommand
 from ..toll_charging_security import tc_dsrc_auth, tc_dsrc_contracts, tc_manage_toll_domains
 from ..toll_charging_security.key_store import KeyStore, load_key_store
 from ..toll_charging_security.td_profiles import TollDomainProfile
@@ -106,6 +107,12 @@ def pdu_to_frag_header(pdu:int|None):
     # 0b10000001 = 0x81
     frag_header = bytes([0x81 | (pdu << 3)]) # 0x91, since pdu=0x2
     return frag_header
+
+RSE_DRIVERS = {'TGBV': tgbv_bac_l7.TgbvBacL7, 'OPS1955': ops1955_bac_l7.Ops1955BacL7}
+
+def beacon_commands(beacon_name: str) -> tuple[BeaconCommand, ...]:
+    """The commands this beacon model has. Needs no beacon: the driver class knows them."""
+    return RSE_DRIVERS[beacon_name].COMMANDS
 
 def get_rse_driver(beacon_name):
     """Get the beacon driver for beacon_name"""
@@ -267,7 +274,7 @@ class RseDsrcL7App():
 
     async def reset_beacon(self):
         rse_dsrc_l7_logger.info('L7: Resetting beacon!!')
-        await self.bac_l7_driver._pertel_reset_beacon()
+        await self.bac_l7_driver.run_command('reset_beacon')
 
     def close(self):
         """Close the beacon's serial port. Only reconnect() works after that."""

@@ -48,7 +48,8 @@ async def driver_checks() -> dict[str, bool]:
         'driver sends 01h, 02h, 16h, 54h without data': sent[:4] == [b'\x01', b'\x02', b'\x16', b'\x54'],
         'TGB reset sends 1Eh with a 2-byte identifier': (reset_code, sent[4]) == (0, b'\x1e\x00\x00'),
         'driver decodes the replies': (supervision.transaction_in_progress, counters.frames_received_ok,
-                                       config.bac_speed_baud, beacon_id[1]) == (True, 513, 115200, '0007000000AB'),
+                                       config.bac_speed_baud, beacon_id.beacon_id)
+                                      == (True, 513, 115200, '0007000000AB'),
     }
 
 
@@ -95,7 +96,7 @@ def main() -> bool:
         '16h configuration': (config.bst_period_ms, config.ac_timeout_retries, config.frequency, config.bac_speed_baud)
                              == (5, 2, 'F3 5.8075 GHz', 115200),
         '16h refused in transparent mode': decode_version_and_config(bytes([0x16, 0x01])).version is None,
-        '54h BeaconID': decode_beacon_id(bytes([0x54, 0x00, 0x01]) + bytes.fromhex('0007000000AB')) == (0, '0007000000AB'),
+        '54h BeaconID': astuple(decode_beacon_id(REPLIES[0x54])) == (0, '0007000000AB'),
         '8Xh version error': return_text(0x83) == 'wrong version of command 3h',
         'OPS1955 16h, Kapsch layout': astuple(decode_version_and_config_ops1955(OPS_VERSION_REPLY)) == (
             0, 'Kapsch TrafficCom AG - Layer7 - version 04.00.00', None, None, None, 'F2 5.8025 GHz', 115200),

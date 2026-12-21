@@ -2,12 +2,14 @@
 # It specifies the TGB beacon's BAC L7 protocol.
 # It also recapitulates the PERTEL BAC L7 specs!
 
+import asyncio
 import datetime
 import logging
 from enum import Enum
 
 from ..bac_l2 import bac_l2_host2beacon
 from . import beacon_status
+from .beacon_commands import BeaconCommand, BeaconCommandRefused
 from ..globals import LOG_DIR
 
 pertel_bac_l7_logger = logging.getLogger(__name__)
@@ -41,10 +43,37 @@ class BCM_MODE_Enum(Enum):
     PERTEL_MODE_Maintenance = 0x03
 
 class PertelBacL7(bac_l2_host2beacon.BacHost):
+    RESTART_S = 3.0     # after a reset, before the beacon answers again
+    COMMANDS: tuple[BeaconCommand, ...] = (
+        BeaconCommand('read_config', 'Read configuration', '16h',
+                      "Reads the beacon's version, BeaconID, frequency, BST period and BAC speed. "
+                      'No transactions for about a second.', 'read_version_and_config', needs_stopped=True),
+        BeaconCommand('reset_beacon', 'Reset beacon', '1Eh',
+                      'Restarts the beacon; its counters go back to zero. No transactions for about 5 seconds.',
+                      'reset', danger=True),
+    )
+
     def __init__(self, beacon_name, *args, **kwargs):
         super().__init__(beacon_name, *args, **kwargs)
         self.t_apdu_containing_vst = None
         self.beacon_state = bytes(3)
+
+    async def run_command(self, kind: str):
+        """Run one of COMMANDS and leave the beacon Transparent. Returns its reply: str() is one line for a person.
+        Raises ValueError for a command this beacon does not have, BeaconCommandRefused when it refuses. Only between
+        two transactions."""
+        command = next((c for c in self.COMMANDS if c.kind == kind), None)
+        if command is None:
+            raise ValueError(f'this beacon has no command {kind}')
+        if command.needs_stopped:
+            await self.set_mode(BCM_MODE_Enum.PERTEL_MODE_Stopped.value)
+        try:
+            reply = await getattr(self, command.method)()
+        finally:
+            await self.set_mode(BCM_MODE_Enum.PERTEL_MODE_Transparent.value)
+        if reply.return_code != 0x00:
+            raise BeaconCommandRefused(command.opcode, reply.return_code)
+        return reply
 
     async def set_mode(self, mode_code=0) -> bytes:
         return await self._pertel_set_beacon_mode(mode_code)
@@ -132,9 +161,18 @@ class PertelBacL7(bac_l2_host2beacon.BacHost):
     async def soft_reset(self, identifier: int = 0x0000) -> int:
         """1Eh soft restart, any mode; clears the counters; the beacon comes back Stopped (Ind2A p.47, DLLBM section 4.3).
         Ind2A asks for a 2-byte identifier but gives neither its value nor its byte order (a wrong one: 01h).
-        Returns the return code. `_pertel_reset_beacon` sends no identifier."""
+        Returns the return code."""
         reply = await self.send_command(bytes([0x1E]) + identifier.to_bytes(2, 'big'))
         return reply[1] if len(reply) > 1 else 0xFF
+
+    async def reset(self) -> beacon_status.VersionAndConfig:
+        """Restart the beacon, wait until it is back, and read its configuration again. It stays Stopped."""
+        return_code = await self.soft_reset()
+        if return_code != 0x00:
+            raise BeaconCommandRefused('reset', return_code)
+        await asyncio.sleep(self.RESTART_S)
+        await self.set_mode(BCM_MODE_Enum.PERTEL_MODE_Stopped.value)
+        return await self.read_version_and_config()
 
     async def read_version_and_config(self) -> beacon_status.VersionAndConfig:
         """16h, no data. Accepted in Stopped or Maintenance mode only, refused (01h) in Transparent (Ind2A p.45)."""
@@ -306,23 +344,6 @@ class PertelBacL7(bac_l2_host2beacon.BacHost):
 
         return response_content
 
-    async def _pertel_read_version_and_config(self, t_apdu_containing_bst:bytes) -> bytes:
-        """
-        Request:
-            Command ID, 1 byte:
-                0x16
-            BST, variable size:
-        Response:
-            Command ID, 1 byte:
-                0x16
-            Error, 1 byte:
-            VST, variable size:
-            """
-        message_content = bytes([0x16]) + t_apdu_containing_bst
-        response_content = await self.send_command(message_content)
-
-        return response_content
-
     async def _pertel_emit_bst_and_get_vst_without_changing_beacon_id(self, t_apdu_containing_bst:bytes) -> bytes:
         """
         Request:
@@ -341,18 +362,3 @@ class PertelBacL7(bac_l2_host2beacon.BacHost):
         # Removing Command ID 0x17
         self.t_apdu_containing_vst = response_content[1:]
         return response_content
-
-    async def _pertel_reset_beacon(self) -> bytes:
-        """
-        This command resets the communication and error counters!
-        Request:
-            Command ID, 1 byte:
-                0x1E
-            Identifier, 1 byte:
-        Response:
-            Command ID, 1 byte:
-                0x1E
-            Error, 1 byte:
-            """
-        message_content = bytes([0x1E])
-        return await self.send_command(message_content)

@@ -86,6 +86,9 @@ class VersionAndConfig:
     frequency: str | None
     bac_speed_baud: int | None
 
+    def __str__(self) -> str:
+        return ', '.join(filter(None, [self.version, self.beacon_id and f'BeaconID {self.beacon_id}', self.frequency]))
+
 
 def decode_version_and_config(reply: bytes) -> VersionAndConfig:
     _check(reply, 0x16, 2)
@@ -132,9 +135,71 @@ def decode_version_and_config_ops1955(reply: bytes) -> VersionAndConfig:
     )
 
 
-def decode_beacon_id(reply: bytes) -> tuple[int, str | None]:
-    """54h, any mode (p.49): (return code, BeaconID of the last BST sent, hex)."""
+@dataclass(frozen=True)
+class LastBeaconId:
+    """54h, any mode (p.49)."""
+    return_code: int
+    beacon_id: str | None               # hex, of the last BST sent; not the stored one that 16h gives
+
+    def __str__(self) -> str:
+        return f'BeaconID of the last BST: {self.beacon_id or "none"}'
+
+
+def decode_beacon_id(reply: bytes) -> LastBeaconId:
     _check(reply, 0x54, 2)
     if reply[1] != 0x00 or len(reply) < 9:
-        return reply[1], None
-    return 0x00, reply[3:9].hex().upper()
+        return LastBeaconId(reply[1], None)
+    return LastBeaconId(0x00, reply[3:9].hex().upper())
+
+
+@dataclass(frozen=True)
+class CommunicationConfig:
+    """56h, TGB/TGBV, Stopped or Maintenance mode only (p.52). None fields: the beacon refused."""
+    return_code: int
+    frequency: str | None = None
+    closes_like_pertel: bool | None = None      # Is_PERTEL, default True; False: closes as the norm does
+    monitoring_tells_bst: bool | None = None    # Is_BST, default False: 01h says whether BSTs are sent
+
+    def __str__(self) -> str:
+        closing = 'like a PERTEL' if self.closes_like_pertel else 'as the norm does'
+        return (f'{self.frequency}, closes a transaction {closing}, '
+                f'BST {"shown" if self.monitoring_tells_bst else "not shown"} in the monitoring reply')
+
+
+def decode_communication_config(reply: bytes) -> CommunicationConfig:
+    _check(reply, 0x56, 2)
+    if reply[1] != 0x00:
+        return CommunicationConfig(reply[1])
+    _check(reply, 0x56, 8)
+    return CommunicationConfig(0x00, FREQUENCIES.get(reply[4], f'unknown {reply[4]:02X}h'), bool(reply[7] & 0x04),
+                               bool(reply[7] & 0x02))
+
+
+BEACON_ID_BEHAVIORS = {0: 'changed by the beacon after no reply', 1: 'given by the host',
+                       2: 'changed by the beacon after each transaction'}       # Bed-47000000325-04 p.126
+CLOSINGS = {0: 'UI', 1: 'ACn'}
+
+
+@dataclass(frozen=True)
+class DsrcConfig:
+    """Kapsch OPS1955 62h, Stopped or Maintenance mode only (Bed-47000000325-04 p.125-126). None fields: refused."""
+    return_code: int
+    frequency: str | None = None
+    bst_repetition_ms: int | None = None
+    beacon_id_behavior: str | None = None
+    closing: str | None = None                  # frames that end a transaction
+
+    def __str__(self) -> str:
+        return (f'{self.frequency}, BST every {self.bst_repetition_ms} ms, BeaconID {self.beacon_id_behavior}, '
+                f'closes with {self.closing} frames')
+
+
+def decode_dsrc_config_ops1955(reply: bytes) -> DsrcConfig:
+    _check(reply, 0x62, 2)
+    if reply[1] != 0x00:
+        return DsrcConfig(reply[1])
+    _check(reply, 0x62, 7)
+    channel, repetition, behavior, closing = reply[3:7]
+    return DsrcConfig(0x00, FREQUENCIES.get(channel, f'unknown {channel:02X}h'), repetition,
+                      BEACON_ID_BEHAVIORS.get(behavior, f'unknown {behavior:02X}h'),
+                      CLOSINGS.get(closing, f'unknown {closing:02X}h'))

@@ -1,9 +1,23 @@
 from . import beacon_status, ops1955_discovery, pertel_bac_l7
+from .beacon_commands import BeaconCommand
 
 class Ops1955BacL7Exception(Exception):
     pass
 
 class Ops1955BacL7(pertel_bac_l7.PertelBacL7):
+    # Same kinds as PertelBacL7 where the purpose is the same, with Kapsch's opcode and effect
+    COMMANDS = (
+        BeaconCommand('read_config', 'Read configuration', '16h',
+                      "Reads the beacon's version, frequency and BAC speed. No transactions for about a second.",
+                      'read_version_and_config', needs_stopped=True),
+        BeaconCommand('read_dsrc_config', 'Read DSRC settings', '62h',
+                      'Reads the frequency, the BST period, how the BeaconID changes and how a transaction is closed. '
+                      'No transactions for about a second.', 'read_dsrc_config', needs_stopped=True),
+        BeaconCommand('reset_beacon', 'Reset beacon', '65h',
+                      'Restarts the beacon. No transactions for about 5 seconds.',
+                      'reset', danger=True),
+    )
+
     def __init__(self, *args, **kwargs):
         super().__init__("OPS1955", *args, **kwargs)
         self.mode: int | None = None        # last mode the beacon accepted (CD_MODE)
@@ -44,6 +58,10 @@ class Ops1955BacL7(pertel_bac_l7.PertelBacL7):
         """DDE_CONFIG 16h, Kapsch layout (Bed-47000000325-04 p.122-123). Table 106 says all modes, section 2.2.3 says
         Stopped or Maintenance only: send it in Stopped mode."""
         return beacon_status.decode_version_and_config_ops1955(await self.send_command(bytes([0x16])))
+
+    async def read_dsrc_config(self) -> beacon_status.DsrcConfig:
+        """CD_READ_DSRC_CONFIG 62h, Stopped or Maintenance mode only (Bed-47000000325-04 p.125-126)."""
+        return beacon_status.decode_dsrc_config_ops1955(await self._kapsch_cd_read_dsrc_config())
 
     async def kapsch_set_config_from_settings(self):
         # STOP the beacon first!!
