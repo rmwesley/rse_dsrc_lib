@@ -292,4 +292,13 @@ The rse_remote commands page must not hold beacon or TD knowledge. The lib gives
       page then shows `label` / `name` next to the key.
 - [x] **Commands per beacon model**: `bac_l7/beacon_commands.py`; each driver lists its own in `COMMANDS`.
 - [ ] **Commands that change the beacon's settings**: `15h` (PERTEL), `53h` / `55h` (TGBV), `61h` (OPS1955). They take
-      arguments, so `BeaconCommand` first needs to describe them (name, limits) for an app's form.
+      arguments, so `BeaconCommand` first needs to describe them (name, limits) for an app's form. Use **JSON Schema**
+      for that, not a format of ours: one optional `input` field, as an action has in the W3C Web of Things "Thing
+      Description". The same schema checks the values and draws the form.
+- **No common layer over the vendors' commands** (decided 2026-12-21). Only what the beacons really share is common:
+  the PERTEL set and the DSRC exchange. The rest stays in its vendor's class and is *described*, so an app lists it
+  without understanding it. PyMeasure and QCoDeS do the same for lab instruments: a small base, one driver per model,
+  limits declared next to each command. Read them for ideas; they are not dependencies (no BAC, not async).
+  - Two commands get the same `kind` only when they mean the same to a person (`reset_beacon`: `1Eh`, `65h`).
+  - Never a setting "for all beacons" that some of them ignore: a beacon that lacks a command does not list it.
+  - A third vendor without PERTEL (TIS, MOMS, ...) gets its own driver; only then decide what the base class is.
