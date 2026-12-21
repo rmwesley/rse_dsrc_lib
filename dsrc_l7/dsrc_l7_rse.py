@@ -120,18 +120,6 @@ def get_rse_driver(beacon_name):
         return bac_l7_driver
     raise ValueError(f"Unknown beacon_name {beacon_name}: RSE driver not found!")
 
-async def close_and_update_bac_l7_driver(
-        current_driver:pertel_bac_l7.PertelBacL7|None,
-        beacon_name:str,
-    ):
-    """Close the current RSE driver, and get the new beacon driver from its name"""
-    rse_dsrc_l7_logger.info(f'Setting RSE driver to ({beacon_name})')
-
-    if current_driver is not None:
-        current_driver.close()
-
-    return get_rse_driver(beacon_name)
-
 RSE_DRIVERS_DIR = SETTINGS_DIR / "rse_drivers"
 def load_config(beacon_name) -> dict[str, typing.Any]:
     with ( RSE_DRIVERS_DIR / f"{beacon_name}.json" ).open('r') as bcm_cfg_file:
@@ -280,6 +268,28 @@ class RseDsrcL7App():
     async def reset_beacon(self):
         rse_dsrc_l7_logger.info('L7: Resetting beacon!!')
         await self.bac_l7_driver._pertel_reset_beacon()
+
+    def close(self):
+        """Close the beacon's serial port. Only reconnect() works after that."""
+        driver, self.bac_l7_driver = self.bac_l7_driver, None
+        if driver is None:
+            return
+        try:
+            driver.close()
+        except OSError:     # its adapter was unplugged: there is nothing left to close
+            rse_dsrc_l7_logger.warning("L7: serial port not closed", exc_info=True)
+
+    async def reconnect(self):
+        """Open the beacon again, after it was unplugged or lost its power, and set it to Transparent.
+
+        A serial port whose adapter was unplugged never works again, even once the adapter is back: this opens a new
+        one. Raises while the beacon is not there; the app chooses when to call it again. Call it between two
+        transactions: a transaction that was open is lost.
+        """
+        self.close()
+        # In a thread: the OPS1955 driver runs asyncio.run()
+        self.bac_l7_driver = await asyncio.to_thread(get_rse_driver, self.beacon_name)
+        await self.transparent()
 
     BeaconModes = typing.Literal['Stopped', 'Transparent', 'Maintenance']
     async def change_trx_mode(self, mode_name:BeaconModes = 'Stopped'):

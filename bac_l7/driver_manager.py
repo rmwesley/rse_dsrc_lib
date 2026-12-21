@@ -1,9 +1,8 @@
-import asyncio
 from datetime import datetime
 import logging
 
 from ..globals import LOG_DIR, SETTINGS_DIR
-from ..bac_l7 import ops1955_bac_l7, pertel_bac_l7, tgbv_bac_l7
+from ..bac_l7 import ops1955_bac_l7, tgbv_bac_l7
 
 # File logger, so prevent propagation!!
 bcm_logger = logging.getLogger(__name__)
@@ -73,41 +72,3 @@ async def get_bac_l7_driver(beacon_name:str):
         return beacon_driver
     raise ValueError(f"Driver for beacon_name {beacon_name} not implemented!")
 
-async def close_and_update_beacon_driver(
-        current_driver:pertel_bac_l7.PertelBacL7|None,
-        beacon_name:str,
-    ):
-    """Close the current beacon, and get the new beacon driver from its name"""
-    bcm_logger.info(f'Setting beacon to ({beacon_name})')
-
-    if current_driver is not None:
-        current_driver.close()
-
-    return get_bac_l7_driver(beacon_name)
-
-class BacDriverManager():
-    def __init__(self, beacon_name:str) -> None:
-        self.beacon_name:str|None   = beacon_name
-        self.bcm_config:dict|None   = None
-        self.rse_bac_l7_driver      = asyncio.run(get_bac_l7_driver(beacon_name))
-
-    async def safe_set_beacon_driver(self, beacon_name:str):
-        """Safely set the beacon driver (close previous driver beforehand if set)"""
-        await close_and_update_beacon_driver(self.rse_bac_l7_driver, beacon_name)
-
-    async def force_config_default_driver(self):
-        beacon_name = get_default_beacon_name()
-
-        await self.safe_set_beacon_driver(beacon_name)
-
-# Host PC <> RSE:
-# Host <> Host BAC L7 <> Host BAC L2 <RS232> Beacon BAC L2 <> Beacon RSE
-def bac_l7_driver(beacon_name: str):
-    driver_manager = BacDriverManager(beacon_name)
-    return driver_manager
-
-async def bac_l7_force_default_driver():
-    beacon_name = get_default_beacon_name()
-    driver_manager = BacDriverManager(beacon_name)
-    await driver_manager.force_config_default_driver()
-    return driver_manager

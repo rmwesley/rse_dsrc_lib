@@ -21,8 +21,8 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
   without `beacon_name`. That function calls `asyncio.run` inside the running loop. On failure, `stop()` calls
   `dsrc_l7_rse.change_trx_mode`, which no longer exists as a module function. The app it builds is also thrown away.
   [dsrc_l7_rse_service.py:14](dsrc_l7/dsrc_l7_rse_service.py#L14), [dsrc_l7_rse_service.py:26](dsrc_l7/dsrc_l7_rse_service.py#L26), [dsrc_l7_rse.py:838](dsrc_l7/dsrc_l7_rse.py#L838)
-- [ ] **`asyncio.run` runs inside code that may already be in a loop**: OPS1955 driver creation and
-  `BacDriverManager`. [dsrc_l7_rse.py:107](dsrc_l7/dsrc_l7_rse.py#L107), [driver_manager.py:92](bac_l7/driver_manager.py#L92)
+- [ ] **`asyncio.run` runs inside code that may already be in a loop**: OPS1955 driver creation (`get_rse_driver`;
+  `reconnect()` calls it in a thread). [dsrc_l7_rse.py](dsrc_l7/dsrc_l7_rse.py)
 
 ### Code not ported to `RseDsrcL7App`
 - [ ] **`routers/beacon.py` is out of sync.** It imports `obu_dsrc_perso.dsrc_l7.dsrc_l7_rse` (another package) and
@@ -143,8 +143,8 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
   [docs/bac_reply_matching.md](docs/bac_reply_matching.md)
 - [ ] **OPS1955 raises UnboundLocalError** when `release_command_config` is neither `UI` nor `ACn`.
   [ops1955_bac_l7.py:110-115](bac_l7/ops1955_bac_l7.py#L110-L115)
-- [ ] **`close_and_update_beacon_driver` returns a coroutine that is never awaited**, and the caller throws the
-  result away. [driver_manager.py:86](bac_l7/driver_manager.py#L86), [driver_manager.py:96](bac_l7/driver_manager.py#L96)
+- [x] **A lost beacon could not be opened again**: the driver swap in `driver_manager.py` closed the port and threw
+  the new driver away. `RseDsrcL7App.reconnect()` replaces it; the app chooses when to call it.
 - [ ] **`RSE_DRIVERS_DIR.glob(...)` is always truthy**, so the "no driver config" check never fires.
   [driver_manager.py:32](bac_l7/driver_manager.py#L32)
 - [ ] **A silent port takes about 44 s to fail.** `_send_request_to_transfer_msg_to_dest` retries ENQ
