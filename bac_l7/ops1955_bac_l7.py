@@ -14,7 +14,7 @@ class Ops1955BacL7(pertel_bac_l7.PertelBacL7):
                       'Reads the frequency, the BST period, how the BeaconID changes and how a transaction is closed. '
                       'No transactions for about a second.', 'read_dsrc_config', needs_stopped=True),
         BeaconCommand('reset_beacon', 'Reset beacon', '65h',
-                      'Restarts the beacon. No transactions for about 5 seconds.',
+                      'Restarts the beacon, then sets our DSRC settings again. No transactions for about 5 seconds.',
                       'reset', danger=True),
     )
 
@@ -53,6 +53,13 @@ class Ops1955BacL7(pertel_bac_l7.PertelBacL7):
         if len(reply) > 1 and reply[1] == 0x00:
             self.mode = 0x00
         return reply[1] if len(reply) > 1 else 0xFF
+
+    async def reset(self) -> beacon_status.VersionAndConfig:
+        """CD_RESET puts the DSRC settings back to Kapsch's defaults (BST every 10 ms, UI closing frames,
+        Bed-47000000325-04 p.128): ours are set again."""
+        config = await super().reset()
+        await self._kapsch_cd_set_dsrc_config_from_settings()
+        return config
 
     async def read_version_and_config(self) -> beacon_status.VersionAndConfig:
         """DDE_CONFIG 16h, Kapsch layout (Bed-47000000325-04 p.122-123). Table 106 says all modes, section 2.2.3 says

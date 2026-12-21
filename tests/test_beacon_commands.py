@@ -64,6 +64,13 @@ def test_a_command_sends_its_opcode_says_its_reply_and_leaves_the_beacon_transpa
     assert driver.sent[-1] == TRANSPARENT and str(reply) == SAYS[beacon, kind]
 
 
+def test_a_reset_ops1955_gets_our_dsrc_settings_again():
+    """CD_RESET puts back Kapsch's defaults: BST every 10 ms, UI closing frames (p.128)."""
+    driver = driver_of("OPS1955")
+    asyncio.run(driver.run_command("reset_beacon"))
+    assert driver.sent == [b"\x65", STOPPED, b"\x16", bytes.fromhex("610101030201"), TRANSPARENT]
+
+
 def test_a_refused_command_raises_and_leaves_the_beacon_transparent():
     driver = driver_of("TGBV", x56=b"\x56\x01")
     with pytest.raises(BeaconCommandRefused, match="56h refused: 01h, wrong mode"):
