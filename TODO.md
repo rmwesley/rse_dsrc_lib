@@ -198,6 +198,9 @@ in this order; behaviour stays the same except where an item says so.
   [tc_manage_toll_domains.py:56-61](toll_charging_security/tc_manage_toll_domains.py#L56-L61)
 
 ### GPS / GIS
+- [ ] **Remove the GPS websocket** (`fastapi_apps/rse_gps_sync_app.py`, `js/map/sync_gps_position.js`, its mount in
+  `main_app.py`), with Wesley's OK: anyone who reaches it can change the default TD, without a login. `rse_remote` replaces
+  it (paired phone, TD after 3 sure positions). The next item goes with it.
 - [ ] **A GPS update never reaches the running app.** The websocket writes `default_td.txt`, but
   `default_toll_domain_name` is loaded once at import.
   [rse_gps_sync_app.py:19](fastapi_apps/rse_gps_sync_app.py#L19), [tc_manage_toll_domains.py:12](toll_charging_security/tc_manage_toll_domains.py#L12)
