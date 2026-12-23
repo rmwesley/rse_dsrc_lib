@@ -1,7 +1,6 @@
 """Every module of the library imports in a fresh interpreter: no path, settings file or folder is missing at import.
 
-Modules that need hardware or a desktop at import (beacon DLLs, tkinter GUIs) are listed in NEEDS_HARDWARE and
-skipped. Each import runs in its own process from an empty folder, against the installed package (`pip install -e .`).
+Each import runs in its own process from an empty folder, against the installed package (`pip install -e .`).
 """
 import subprocess
 import sys
@@ -12,10 +11,6 @@ import pytest
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 PACKAGE = PACKAGE_DIR.name
 SKIP_DIRS = {"tests", "tools", "snippets", "docs", "logs", "local_file_storage", "settings", "__pycache__", ".venv"}
-NEEDS_HARDWARE = {
-    "bac_l7.gea_bcm_dll_wrapper",       # loads the GEA DLL (32-bit Python, TGBV beacon)
-    "fronts.gui.beacon_gui.beacon_client_gui",
-}
 
 
 def modules() -> list[str]:
@@ -30,8 +25,6 @@ def modules() -> list[str]:
 
 @pytest.mark.parametrize("module", modules())
 def test_module_imports(module, tmp_path):
-    if module in NEEDS_HARDWARE:
-        pytest.skip("needs hardware or a desktop at import")
     # -I from an empty folder: the installed package (pip install -e .), not the checkout's parent folder
     result = subprocess.run([sys.executable, "-I", "-c", f"import {PACKAGE}.{module}"],
                             cwd=tmp_path, capture_output=True, text=True)

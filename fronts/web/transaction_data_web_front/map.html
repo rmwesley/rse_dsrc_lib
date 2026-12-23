@@ -65,12 +65,6 @@
       <button class="option_item" id="search_button" onclick="trigger_search_from_input()">Search</button>
       <button class="option_item" id="clear_map_button" onclick="clear_obu_transactions_layer_on_leaflet_map()">Clear Map</button>
 
-      <label id="rse_position_linker_checkbutton" class="option_item checkbox_to_button" for="link_position_checkbox">
-        <input id="link_position_checkbox" type="checkbox" name="link_position_checkbox" unchecked/>
-        Link GPS to RSE
-        <img src="icons/link-chain.svg" style="width: 17px; vertical-align: text-bottom;"/>
-      </label>
-
       <script>
         device_id_input.select()
 
@@ -86,21 +80,8 @@
 
         search_end_time.value = current_datetime.toLocaleString('sv-SE').replace(' ', 'T');
         search_start_time.value = yesterday_datetime.toLocaleString('sv-SE').replace(' ', 'T');
-
-        window.onload = () => {
-          link_position_checkbox.addEventListener("change", (event) => {
-            // console.log(event)
-            if (link_position_checkbox.checked) {
-              start_gps_position_sharing();
-            }
-            else{
-              stop_gps_position_sharing();
-            }
-          });
-        }
       </script>
     </div>
   </div>
   <script src="js/map/dsrc_transactions_leaflet_osm.js"></script>
-  <script src="js/map/sync_gps_position.js"></script>
 </body>

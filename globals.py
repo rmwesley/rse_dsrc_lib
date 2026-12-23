@@ -23,7 +23,6 @@ DATA_DIR = pathlib.Path(r"C:\ProgramData\rse_dsrc_lib")
 
 SETTINGS_DIR = DATA_DIR / "settings"
 TD_TRANSACTION_CONFIG_PATH = SETTINGS_DIR / "td_transaction_config.json"
-BEACON_MANAGER_CONFIG_PATH = SETTINGS_DIR / "beacon_manager_config.json"
 DEFAULT_TD_PATH = SETTINGS_DIR / "default_td.txt"
 
 LOG_DIR = DATA_DIR / "logs"

@@ -87,16 +87,6 @@ def set_toll_domain(toll_domain_name:str):
     set_td_security_config(td_sec_conf_by_td_name[toll_domain_name])
     current_toll_domain_name = toll_domain_name
 
-def update_default_toll_domain(toll_domain_name:str):
-    global default_toll_domain_name
-
-    if default_toll_domain_name == toll_domain_name:
-        td_security_logger.debug(f"Default Toll Domain is already ({toll_domain_name}).")
-        return
-
-    default_toll_domain_name = toll_domain_name
-    td_security_logger.info(f"Updated Default Toll Domain to: ({toll_domain_name})")
-
 def reset_toll_domain():
     global default_toll_domain_name
     return set_toll_domain(default_toll_domain_name)

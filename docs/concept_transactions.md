@@ -87,8 +87,7 @@ async for result in campaign.run(stop):     # one TransactionResult per transact
   edition).
 
 ## What goes away
-`tc_default_td_value_handler.py`, `settings/default_td.txt`, `set_toll_domain` / `reset_toll_domain` /
-`update_default_toll_domain` and their globals, `fastapi_apps/rse_gps_sync_app.py`,
+`tc_default_td_value_handler.py`, `settings/default_td.txt`, `set_toll_domain` / `reset_toll_domain` / and their globals,
 and `toll_domain_gis_zones/` (ported to `rse_beacon_proxy` as `beacon_proxy.zones`).
 
 ## Steps (one commit each, tests green before each)

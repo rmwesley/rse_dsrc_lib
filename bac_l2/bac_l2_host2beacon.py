@@ -194,9 +194,6 @@ class BacHost():
     def _receive_message(self) -> ByteString:
         return self.receiver.receive_message()
 
-    def _beacon_resolve_enq_conflict(self):
-        self._send_request_to_transfer_msg_to_dest()
-
     def _host_resolve_enq_conflict(self) -> bytes:
         """The beacon is the primary station: it sends its ENQ again and goes first (TGB_VOIE_DS_Ind2A, 4.1.1.6.1).
         Return the char received if it is not that ENQ, or b'' when the Host must send its own ENQ again."""

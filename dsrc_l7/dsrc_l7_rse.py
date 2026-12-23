@@ -83,17 +83,6 @@ def log_attribute_list_val_in_hex_uper_format(attribute_list, attr_container:CHO
         # Decoded attribute value from T-APDU!
         t_apdu_uper_logger.debug(f'attributeId ({attr_id}) val: 0x{attr_uper.hex().upper()}')
 
-def log_attrs_in_get_resp_in_hex_uper_format(decoded_t_apdu_val, attr_container:CHOICE):
-    if 'actionResponse' == decoded_t_apdu_val[0]:
-        if 'responseParameter' in decoded_t_apdu_val[1]:
-            if 'gstrs' == decoded_t_apdu_val[1]['responseParameter'][0]:
-                attribute_list = decoded_t_apdu_val[1]['responseParameter'][1]['attributeList']
-                log_attribute_list_val_in_hex_uper_format(attribute_list, attr_container)
-
-    if 'attributelist' in decoded_t_apdu_val[1]:
-        attribute_list = decoded_t_apdu_val[1]['attributelist']
-        log_attribute_list_val_in_hex_uper_format(attribute_list, attr_container)
-
 def pdu_to_frag_header(pdu:int|None):
     if type(pdu) is not int:
         raise ValueError("PDU must be an integer")
@@ -217,7 +206,6 @@ def verify_obe_auth(last_vst_val, get_st_act_rs_val, rnd_rse_val, attr_container
 
 class BeaconManagerException(Exception):...
 class UnclosedTransactionException(Exception): ...
-class TApduResponseException(Exception): ...
 class EIDNotFoundException(Exception): ...
 class BstTimeout(Exception): ...
 class NoBeaconInitialized(Exception): ...
@@ -225,7 +213,6 @@ class NoBeaconInitialized(Exception): ...
 class ObuResponseTimeout(Exception): ...
 class CommandRefused(Exception): ...
 
-class TApduResponseDecodeError(Exception):...
 
 @dataclass(frozen=True)
 class TransactionContext:
@@ -480,21 +467,6 @@ class RseDsrcL7App():
             yield TransactionContext(self, profile, vst, eid)
         finally:
             await self.close_if_open()
-
-    async def init_and_close_transaction_with_cb(
-            self,
-            callback:typing.Callable[[dict, dict], typing.Coroutine[None, None, typing.Any]],
-            mand_applications=[],
-            ):
-        bst_value, vst_value = await self.initialize_transaction(mand_applications=mand_applications)
-        try:
-            result = await callback(bst_value, vst_value)
-            rse_dsrc_l7_logger.debug('Transaction successful! Closing ...')
-            await self.send_close_transaction_echo()
-            return result
-        except RuntimeError:
-            rse_dsrc_l7_logger.error('Error during transaction! Closing...')
-            await self.send_close_transaction_echo()
 
     async def send_req_t_apdu_and_obtain_resp_t_apdu(self, context:str, t_apdu_val, close_transaction=False) -> dict:
         if close_transaction:
@@ -887,11 +859,6 @@ class RseDsrcL7App():
             # We optionally ignore OBU response timeouts during SET_MMI requests!
             if not self.bcm_config['bac_l2_config']['IGNORE_OBU_TIMEOUTS_WHEN_CLOSING_TRANSACTION']:
                 raise exc
-
-    async def send_close_transaction_setmmi_if_transaction_open(self, eid=0):
-        if self.bac_l7_driver._is_transaction_in_progress():
-            return
-        return await self.send_close_transaction_setmmi(eid)
 
 # RSE <> OBE = Host <> Host BAC L2 <> Beacon BAC L2 <> Beacon DSRC L7 <> OBE DSRC L7
 def build_rse_app(beacon_name:str):

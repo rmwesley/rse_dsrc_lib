@@ -8,7 +8,7 @@ Priorities:
 - **P2**: runs, but gives wrong results.
 - **P3**: dead code and cleanup.
 
-Not reviewed: `bac_l7/gea_bcm_dll_wrapper.py`, `fronts/`, `snippets/`, `check_derived_keys.py`.
+Not reviewed: `fronts/`, `snippets/`, `check_derived_keys.py`.
 
 Library refactor and new features: see [Library roadmap](#library-roadmap) at the end of this file.
 
@@ -49,17 +49,13 @@ in this order; behaviour stays the same except where an item says so.
   `reconnect()` calls it in a thread). [dsrc_l7_rse.py](dsrc_l7/dsrc_l7_rse.py)
 
 ### Code not ported to `RseDsrcL7App`
-- [ ] **`routers/beacon.py` is out of sync.** It imports `obu_dsrc_perso.dsrc_l7.dsrc_l7_rse` (another package) and
-  calls module functions that do not exist (`create_dsrc_l7_rse_instance`, `initialize_transaction`, ...), without
-  `await`. It also reads `settings/beacon_manager_config.json`, which does not exist. [beacon.py:7](routers/beacon.py#L7)
 - [ ] **`dsrc_perso_l7.py` uses the old module-level API**: `dsrc_l7_rse.last_vst_value`, a two-argument
   `send_req_t_apdu_and_obtain_resp_t_apdu`, `init_and_close_transaction`, and `build_and_init_rse_app()` without
   arguments. It needs an `RseDsrcL7App` instance. [dsrc_perso_l7.py:26](dsrc_l7/dsrc_perso_l7.py#L26), [dsrc_perso_l7.py:54](dsrc_l7/dsrc_perso_l7.py#L54)
 - [ ] **`get_ac_cr_key_ref_from_any_cardme_app` raises UnboundLocalError** when no CARDME app is found.
   [dsrc_perso_l7.py:89](dsrc_l7/dsrc_perso_l7.py#L89)
 - [ ] **Callers do not match the new `initialize_transaction` return shape.** The uncommitted diff changed the
-  return to `(bst_value, (choice, vst))`. `init_and_close_transaction_with_cb` still passes the tuple to its
-  callback, and the return type hint still says `tuple[dict, dict]`.
+  return to `(bst_value, (choice, vst))`, and the return type hint still says `tuple[dict, dict]`.
   [dsrc_l7_rse.py:349](dsrc_l7/dsrc_l7_rse.py#L349), [dsrc_l7_rse.py:416](dsrc_l7/dsrc_l7_rse.py#L416)
 - [ ] **SET.request is broken in three ways.** `self.t_apdu_container` is never set (AttributeError). `"SET_RQ"` is
   not a serializer selector. The value is wrapped twice (a `('set-request', ...)` tuple inside `encode`).
@@ -96,17 +92,11 @@ in this order; behaviour stays the same except where an item says so.
 - [ ] **`set_toll_domain` at import crashes the whole app** when the default TD has no master keys. It also looks
   up the keys before it checks the config.
   [tc_manage_toll_domains.py:81-86](toll_charging_security/tc_manage_toll_domains.py#L81-L86), [tc_manage_toll_domains.py:108](toll_charging_security/tc_manage_toll_domains.py#L108)
-- [ ] **Text settings are read without `.strip()`.** A trailing newline in `default_td.txt` or `beacon_name.txt`
+- [ ] **Text settings are read without `.strip()`.** A trailing newline in `default_td.txt`
   gives an unknown name.
-  [tc_default_td_value_handler.py:11](toll_charging_security/tc_default_td_value_handler.py#L11), [driver_manager.py:47](bac_l7/driver_manager.py#L47)
+  [tc_default_td_value_handler.py:11](toll_charging_security/tc_default_td_value_handler.py#L11)
 - [x] **`tc_td_config_loader.py` reads `settings/toll_domain_security_config.json`, which does not exist.** Nothing
   imports this module. Delete it, or fix it if you still need it.
-- [ ] **`routers/beacon.py` calls functions `dsrc_l7_rse` no longer has**: `create_dsrc_l7_rse_instance`,
-  `loop_transactions`, `stop_loop`. Its import used the old package name (`obu_dsrc_perso`); now fixed, so the
-  module loads, but these endpoints fail when called. [beacon.py:28](routers/beacon.py#L28)
-- [ ] **`rse_management_app` serves `home.svg`, which is not in `fronts/web/rse_web_front`** (`beacon.svg` is).
-  [rse_management_app.py:22](fastapi_apps/rse_management_app.py#L22)
-  [tc_td_config_loader.py:9](toll_charging_security/tc_td_config_loader.py#L9)
 
 ---
 
@@ -123,8 +113,6 @@ in this order; behaviour stays the same except where an item says so.
 - [ ] **The RndRSE timestamp can be inconsistent.** Six separate `utcnow()` calls can straddle a minute boundary.
   The nonce also repeats within 2 s (`doubleSecs`). `check` the TD security spec (EN 15509 SessionTime).
   [dsrc_l7_rse.py:140-151](dsrc_l7/dsrc_l7_rse.py#L140-L151)
-- [ ] **`send_close_transaction_setmmi_if_transaction_open` is inverted**: it closes only when no transaction is
-  open. [dsrc_l7_rse.py:810](dsrc_l7/dsrc_l7_rse.py#L810)
 - [ ] **The T-APDU UPER log file is always empty.** The logger level is INFO, but every call is `.debug`.
   [dsrc_l7_rse.py:35](dsrc_l7/dsrc_l7_rse.py#L35)
 
@@ -147,7 +135,6 @@ in this order; behaviour stays the same except where an item says so.
   `['getResponse']` raises TypeError. The `except KeyError` branch reads the same key again.
   [dsrc_transactions.py:113-120](dsrc_l7/dsrc_transactions.py#L113-L120)
 - [ ] **`get_all_attributes` does not pass `rse_app`.** [dsrc_transactions.py:138](dsrc_l7/dsrc_transactions.py#L138)
-- [ ] **In `test_transaction`, `eid` is unbound** when `force_eid=None`. [dsrc_transactions.py:74](dsrc_l7/dsrc_transactions.py#L74)
 
 ### BAC L7 (Pertel / TGBV / OPS1955)
 - [ ] **The "beacon stopped" check never fires.** It compares byte `[1]` (the error code) with an Enum member, and
@@ -169,8 +156,6 @@ in this order; behaviour stays the same except where an item says so.
   [ops1955_bac_l7.py:110-115](bac_l7/ops1955_bac_l7.py#L110-L115)
 - [x] **A lost beacon could not be opened again**: the driver swap in `driver_manager.py` closed the port and threw
   the new driver away. `RseDsrcL7App.reconnect()` replaces it; the app chooses when to call it.
-- [ ] **`RSE_DRIVERS_DIR.glob(...)` is always truthy**, so the "no driver config" check never fires.
-  [driver_manager.py:32](bac_l7/driver_manager.py#L32)
 - [ ] **A silent port takes about 44 s to fail.** `_send_request_to_transfer_msg_to_dest` retries ENQ
   `MAX_TRANSFER_REQ_RETRIES` (255) times at T1 (0.17 s). Make the bound a `BacHost` argument, then add an
   `Ops1955BacL7.answers(timeout_s)` probe with DDE_CTR 02h (all modes, no side effect, Bed-47000000325-04 p.121)
@@ -196,17 +181,6 @@ in this order; behaviour stays the same except where an item says so.
   missing). It also has debug `print`s. `check` the IT spec. [tc_dsrc_auth.py:68](toll_charging_security/tc_dsrc_auth.py#L68)
 - [ ] **`get_current_security_norm` returns `None` for an unknown profile**, so nothing raises.
   [tc_manage_toll_domains.py:56-61](toll_charging_security/tc_manage_toll_domains.py#L56-L61)
-
-### GPS / GIS
-- [ ] **Remove the GPS websocket** (`fastapi_apps/rse_gps_sync_app.py`, `js/map/sync_gps_position.js`, its mount in
-  `main_app.py`), with Wesley's OK: anyone who reaches it can change the default TD, without a login. `rse_remote` replaces
-  it (paired phone, TD after 3 sure positions). The next item goes with it.
-- [ ] **A GPS update never reaches the running app.** The websocket writes `default_td.txt`, but
-  `default_toll_domain_name` is loaded once at import.
-  [rse_gps_sync_app.py:19](fastapi_apps/rse_gps_sync_app.py#L19), [tc_manage_toll_domains.py:12](toll_charging_security/tc_manage_toll_domains.py#L12)
-- [ ] **`get_td_name_from_gps_coords` builds one polygon from all points.** This ignores `shape.parts` (multi-part
-  zones and holes). It also re-reads the shapefile on every GPS message.
-  [td_geometry_operations.py:18-20](toll_domain_gis_zones/td_geometry_operations.py#L18-L20)
 
 ### Data and sync
 - [ ] **The sync start time is ignored within the start day.** sqlite stores a `datetime` parameter as
@@ -244,11 +218,9 @@ in this order; behaviour stays the same except where an item says so.
   `LOG_DIR/beacon_logs/<date>_bac_l2.log` at import, so `tests/test_bac_l2_resync.py` puts its fake frames
   ("Stale frame 0x0300AABB", "337 bytes dropped") in the log of the running beacon. Open the handler when a
   `BacHost` starts, not at import. [bac_l2_host2beacon.py:20-22](bac_l2/bac_l2_host2beacon.py#L20-L22)
-- [ ] `routers/beacon.py` defines `shutdown` and `get_last_vst` twice, and `/reset-beacon` returns "shut down".
 - [ ] In `tc_td_config_loader.assemble_device_contract_ref_hex_str`, `f'{efc_cm:12X}'` pads with spaces, and the
   error message says "too long" for an input that is too short.
 - [ ] `ColoredFormatterWrapper.__init__` does not call `super().__init__()`. [main.py:40](main.py#L40)
-- [ ] The duplicate `SKIP_CONTRACT_DSRC_AUTH` and `keep_looping` globals in `driver_manager.py` are unused.
 - [ ] **Test keys in the history.** These commits put test key values in FastAPI example payloads. They are gone
   from HEAD but stay in every clone, and even test keys show the key layout and the derivation inputs. Mask them
   in all commits (`git filter-repo --replace-text`), then force-push and have every clone re-cloned.
@@ -280,7 +252,8 @@ in this order; behaviour stays the same except where an item says so.
 
 ### Split
 - [ ] Move `fastapi_apps/`, `routers/` and `services/db/` to `rse_beacon_proxy_api`.
-- [ ] Move `fronts/web/` to `rse_beacon_proxy_web` and `fronts/gui/` to `rse_dsrc_test_gui`.
+- [ ] Remove the transaction data app (`fastapi_apps/dsrc_transaction_data_app.py`, its router, `services/db/`,
+      `toll_domain_gis_zones/`, its pages) once nobody uses its MongoDB: `rse_remote` replaces it.
 - [ ] Remove `fastapi`, `pymongo`, `pyshp` and `Shapely` from the library dependencies. They belong to the apps.
 - [ ] Add a `pyproject.toml`.
 
@@ -296,8 +269,6 @@ and `default_td.txt`.
 - [ ] `TransactionRunner` runs a TD profile. Also let it run explicit settings (type, attributeIds, security level,
       AIDs).
 - [ ] Add `battery_low` to `TransactionResult` and to the campaign CSV. `check` the bit in each ISO 14906 edition.
-- [ ] Remove the GPS/zone code (`fastapi_apps/rse_gps_sync_app.py`, `toll_domain_gis_zones/`): the TD from a
-      position is decided in `rse_beacon_proxy` (`beacon_proxy.zones`) and handed over through `TollDomainSource`.
 
 ### Features
 - [ ] Decode `VST.obeConfiguration.obeStatus` into a summary: the raw value in hex plus `battery_low: bool`.

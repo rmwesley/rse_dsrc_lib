@@ -40,7 +40,6 @@ packages = [
     "rse_dsrc_lib.dsrc_l7",
     "rse_dsrc_lib.dsrc_transactions",
     "rse_dsrc_lib.fastapi_apps",
-    "rse_dsrc_lib.fronts.gui.beacon_gui",
     "rse_dsrc_lib.routers",
     "rse_dsrc_lib.services.db",
     "rse_dsrc_lib.toll_charging_security",

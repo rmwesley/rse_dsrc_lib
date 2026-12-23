@@ -66,7 +66,6 @@ To deploy the Main FastAPI app on localhost:8000, just run:
 `.venv\Scripts\fastapi.exe dev .\main_app.py`
 Or deploy it with uvicorn:
 ` .\.venv\Scripts\python.exe -m uvicorn main_app:app --host 127.0.0.1 --port 8001`
-For some reason, the `beacon_client_app` is deployed if the main app is not named `app` when deploying with FastAPI.
 
 # Deploying the EFC decoding FastAPI in development mode
 To deploy the EFC decoding FastAPI on localhost:8000, just run:
@@ -77,20 +76,8 @@ The main UI (HMI) is contained in the index.html file and it is served in the ro
 So just go to localhost:8000 in your browser to view the index.
 To view FastAPI's Swagger UI instead, visit localhost:8000/docs.
 
-# Deploying the Beacon Client API in development mode
-To deploy the RSE FastAPI on localhost:8000, just run:
-`.venv\Scripts\fastapi.exe dev .\beacon_client_api_main.py`
-This API includes the /beacon router as well as routers for the Beacon Proxy Server to
-use and communicate with to consult the state of the beacon/rse device or even synchronize data.
-
-# Deploying the RSE FastAPI in development mode
-To deploy the RSE FastAPI on localhost:8000, just run:
-`.venv\Scripts\fastapi.exe dev .\rse_api_main.py`
-This API includes only the /beacon router only
-
-# Web and GUI front-end development
-All the files for the multiple Web and GUI frontends are located in the `fronts/` directory.
-They are split in `web/` and `gui/` directories for clarity.
+# Web front-end development
+The web pages are in `fronts/web/`.
 
 # Using PIP to install packages in the venv
 To install packages, just run:

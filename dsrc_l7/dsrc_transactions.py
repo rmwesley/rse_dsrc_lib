@@ -24,68 +24,6 @@ class AbortedTransaction(Exception):
 with TD_TRANSACTION_CONFIG_PATH.open() as json_file:
     td_transaction_config = json.load(json_file)
 
-async def forced_cardme_transaction(rse_app:RseDsrcL7App, force_eid=None, mand_applications=[1, 20, 29], accessCredentialsPresent=False, set_mmi=False):
-    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
-    last_vst_value = init_rs_val[1]
-    if not force_eid:
-        raise ValueError('Forced EID must be set!')
-    eid = force_eid
-
-    # Getting payment info!! (Core part)
-    await rse_app.presentation_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[32])
-
-    # Getting Receipt data...
-    # rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[33, 34])
-
-    # Getting contract information...
-    # rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[4])
-
-    # Getting Vehicle attributes...
-    ## Getting LPN only first case errors occurs in the 'big' GET.request
-    await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[16])
-    await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[17, 18, 19, 20, 22])
-
-    # Getting OBE info...
-    # rse_app.send_get_request(eid, False, attrIdList=[24, 25, 26])
-    await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[24]) # Get equOBUId
-
-    # Getting driver info...
-    # rse_app.send_get_request(eid, False, attrIdList=[27, 47])
-
-    # Close the transaction
-    if set_mmi == True:
-        await rse_app.send_close_transaction_setmmi(eid=eid)
-    else:
-        await rse_app.send_close_transaction_echo(eid=eid)
-
-async def test_transaction(rse_app:RseDsrcL7App, force_eid=1, mand_applications=[1, 20, 29], accessCredentialsPresent=False, set_mmi=False):
-    _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)
-    last_vst_value = init_rs_val[1]
-    if force_eid is not None:
-        eid = force_eid
-
-    await rse_app.presentation_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[32])
-
-    await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[16, 17, 18, 19, 20, 22, 32])
-
-    # Getting CCC attributes...
-    await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[53])
-    await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[99])
-    await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[100])
-    await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[101])
-
-    await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[111, 115, 118])
-    await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[116])
-    await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[124])
-    await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[127])
-    await rse_app.send_get_request(eid, accessCredentialsPresent=accessCredentialsPresent, attrIdList=[125, 126])
-
-    # Close the transaction
-    if set_mmi == True:
-        await rse_app.send_close_transaction_setmmi(eid=eid)
-    else:
-        await rse_app.send_close_transaction_echo(eid=eid)
-
 async def get_attributes_in_list(rse_app:RseDsrcL7App, eid, attrIdList=[32], mand_applications=[1, 20, 29], accessCredentialsPresent=False, set_mmi=False):
     # Initialize transaction
     _, init_rs_val = await rse_app.initialize_transaction(mand_applications=mand_applications)

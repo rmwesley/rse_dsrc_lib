@@ -2,10 +2,8 @@ from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from .beacon_client_app import beacon_client_app
 from .dsrc_transaction_data_app import transaction_data_app
 from .toll_domain_zones_app import td_zones_app
-from .rse_gps_sync_app import rse_gps_td_app
 
 from contextlib import asynccontextmanager, AsyncExitStack
 from .personalization_app import personalization_app
@@ -50,8 +48,6 @@ async def redirect_index_to_hmi():
 app.mount("/hmi", StaticFiles(directory=WEB_FRONTEND_DIR / "tolling_testing_web_front", html=True), name="tolling_testing_web_front_files")
 
 # Mount the subapps
-app.mount("/beacon", beacon_client_app)
 app.mount("/dsrc-transactions/", transaction_data_app)
 app.mount("/td_zones", td_zones_app)
-app.mount("/rse_gps", rse_gps_td_app)
 app.mount("/perso_app", personalization_app)

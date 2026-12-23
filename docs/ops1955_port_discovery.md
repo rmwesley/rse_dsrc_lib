@@ -147,7 +147,7 @@ Inferred:
   changelog line "v02.18 Added BAC interface support" (driver `readme.txt`) suggests BAC was added on top of the
   same L7 stack. So the "wrapper that hides the COM logic" is most likely the L7 Ethernet API itself. The
   `kapsch_tcp_ip_config.tcp_port: 10001` in `OPS1955.json` feeds the GEA BCM DLL's IP init
-  (`gea_bcm_dll_wrapper.py`), not a Kapsch interface (check where 10001 came from).
+  (`gea_bcm_dll_wrapper.py`, removed 2026-12-23), not a Kapsch interface (check where 10001 came from).
 - Nothing to discover on that route: `127.0.0.1` and the ports from the same ini (or defaults).
 
 ## 5. Question 4: recommendation
