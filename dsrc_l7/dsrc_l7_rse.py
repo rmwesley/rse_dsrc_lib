@@ -677,15 +677,15 @@ class RseDsrcL7App():
             'attrList': [{'attributeId': number, 'attributeValue': value} for number, value in attributes.items()],
         }
         await self.send_req_t_apdu_and_obtain_resp_t_apdu("SET_REQ", set_req_value, secret=secret)
-        return self._answer_to('set-response').get('ret', 0)
+        return self.answer_to('set-response').get('ret', 0)
 
     async def get_nonce(self, eid:int) -> bytes:
         """A new RndOBE, for the access credentials of the next commands."""
         action = {'mode': True, 'eid': eid, 'actionType': GET_NONCE}
         await self.send_req_t_apdu_and_obtain_resp_t_apdu("ACTION_REQ", action)
-        return self._answer_to('action-response')['responseParameter'][1]
+        return self.answer_to('action-response')['responseParameter'][1]
 
-    def _answer_to(self, expected:str) -> dict:
+    def answer_to(self, expected:str) -> dict:
         kind, value = self.last_rs_t_apdu_val
         if kind != expected:
             raise RuntimeError(f'the OBE answered {kind}, not {expected}')

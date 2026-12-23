@@ -16,7 +16,7 @@ running the same thing again**. Never block the OBE, never leave a key on disk.
 | SET request, GET_NONCE, a request that is never written down | `dsrc_l7/dsrc_l7_rse.py` | any DSRC app may need them |
 | Kapsch rules: USET key, refusals, key change, journal | `dsrc_l7/kapsch_perso.py` | the OBE vendor's behaviour, in one file |
 | Which elements hold a USET key, deriving a key | `obu_dsrc_security` | it already knows the keys and models |
-| Command line | `tools/personalise_obe.py` | thin |
+| Command lines | `tools/personalise_obe.py`, `tools/diagnose_obe.py` (never writes) | thin |
 | Who may do it, history, web page | `rse_remote`, later | policy |
 
 The old `dsrc_perso_l7.py`, its service and its web API are gone: all of it called functions that no longer exist.
@@ -38,6 +38,23 @@ value that is there. So the same two steps change a fresh OBE, repair a half-cha
 
 Contract data is written first, with the current key; the keys come last, all together, to keep the risky time short.
 
+## Diagnosis: which key each element has
+`tools/diagnose_obe.py`, for an OBE that was moved during its personalisation. **It writes nothing.** A USET key cannot be
+read, and only a SET uses it. So the tool signs a SET of an attribute the OBE does not have (86, in no memory map; a GET
+checks it first):
+
+| Answer | Meaning |
+|---|---|
+| 1, access denied | wrong key |
+| 2, argument error: the attribute does not exist | **right key**: the OBE checks the credentials first [TRP 4.3.6] |
+
+- **Few refusals.** The key of the element before is tried first. A key change that was cut has one place where the key
+  changes, so one refusal, or two when the first element has the second key. After two in a row it sends a command with
+  a key known to be good, or stops.
+- **It proves itself.** If the OBE never gave both answers, the result is "unproven", not a guess. When no key was
+  refused, one wrong key is tried on purpose.
+- An element that refuses both keys has another key, or one derived from another AC_CR-KeyRef (writable on the 20B).
+
 ## Never block the OBE
 Three refusals in a row block it, so we **stop after two**. Steps a and b give two at most, only when the key is unknown,
 and then we stop. Refusals are kept per OBE in the journal, since nobody knows how long the OBE counts. A command that
@@ -58,6 +75,8 @@ refusals, and leaving the beam after any number of requests. The main test cuts 
 again and expects one key everywhere and no block.
 
 ## To check on a real test OBE, in this order
+0. `diagnose_obe` on a healthy OBE: does it answer 1 to a wrong key and 2 to the right one? It writes nothing, so it is
+   the first thing to try.
 1. GET_NONCE, then one attribute written and read back.
 2. Step b with the key the OBE has: accepted, nothing changed?
 3. One key change there and back, then one interrupted on purpose.

@@ -1,7 +1,8 @@
 """A simulated Kapsch OBE and the beacon in front of it, driven through the library's real UPER encoding.
 
 The rules are those of the device description (docs/kapsch_personalisation.md): one USET key per element, access
-credentials from the last RndOBE, "No Write" lifted by the USET key, and a block after three refusals in a row.
+credentials from the last RndOBE, "No Write" lifted by the USET key, "argument error" for an attribute that does not
+exist, and a block after three refusals in a row.
 """
 from Crypto.Cipher import DES3
 
@@ -15,8 +16,10 @@ OK, NO_OBE_ANSWER = 0x00, 0x09
 
 class KapschObe:
     def __init__(self, keys=None, obu_id='40108000'):
-        self.memory = {eid: {24: ('equOBUId', bytes.fromhex(obu_id)), 124: ('octetstring', key)}
+        self.memory = {eid: {24: ('equOBUId', bytes.fromhex(obu_id)), 124: ('octetstring', key),
+                             16: ('octetstring', b''), 32: ('octetstring', b'')}
                        for eid, key in (keys or {1: MANUFACTURER_KEY, 2: MANUFACTURER_KEY, 3: MANUFACTURER_KEY}).items()}
+        self.checks_credentials_first = True
         self.nonce = 0
         self.refusals = 0           # in a row
         self.blocked = False
@@ -35,6 +38,8 @@ class KapschObe:
         if kind == 'SET_REQ':
             return 'SET_RESP', {'fill': (0, 2), 'eid': eid} | self._set(eid, request)
         if kind == 'GET_REQ':
+            if not set(request['attrIdList']) <= set(self.memory[eid]):
+                return 'GET_RESP', {'fill': (0, 1), 'eid': eid, 'ret': 2}
             values = [{'attributeId': n, 'attributeValue': self.memory[eid][n]} for n in request['attrIdList']]
             return 'GET_RESP', {'fill': (0, 1), 'eid': eid, 'attributelist': values}
         if request['actionType'] == dsrc_l7_rse.GET_NONCE:
@@ -44,12 +49,17 @@ class KapschObe:
         return 'ACTION_RESP', {'fill': (0, 1), 'eid': eid}      # ECHO, SET_MMI
 
     def _set(self, eid: int, request: dict) -> dict:
+        exists = {attribute['attributeId'] for attribute in request['attrList']} <= set(self.memory[eid])
+        if not exists and not self.checks_credentials_first:
+            return {'ret': 2}
         uset = DES3.new(self.memory[eid][124][1], DES3.MODE_ECB)
         if request['accessCredentials'] != uset.encrypt(self.nonce.to_bytes(4, 'big') + bytes(4))[:4]:
             self.refusals += 1
             self.blocked = self.refusals >= 3
             return {'ret': 1}
         self.refusals = 0
+        if not exists:
+            return {'ret': 2}
         for attribute in request['attrList']:
             self.memory[eid][attribute['attributeId']] = attribute['attributeValue']
         return {}

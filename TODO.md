@@ -19,7 +19,11 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
 Facts: [docs/kapsch_personalisation.md](docs/kapsch_personalisation.md), design:
 [docs/kapsch_personalisation_design.md](docs/kapsch_personalisation_design.md).
 - [x] Repaired: `dsrc_l7/kapsch_perso.py` and `tools/personalise_obe.py`, on a simulated OBE. No key reaches a file.
-- [ ] **Try it on a real test OBE**, in the order of the design's last section. Until then: never on a customer's OBE.
+- [x] Find which key each element of a half-personalised OBE has, without writing: `tools/diagnose_obe.py`, on a simulated
+      OBE.
+- [ ] **Try the diagnosis on a healthy OBE, then on the broken ones.** Not known: does a real OBE check the credentials
+      before it looks for the attribute? If not, the tool says "unproven".
+- [ ] **Try the personalisation on a real test OBE**, in the order of the design's last section. Until then: never on a customer's OBE.
 - [ ] Write in element 0 (UNI on or off, sounds): it needs the Element Access Key, not the USET key.
 - [ ] **Measure the hacking protection time** for each equipment class, on test OBEs: 3 wrong SETs, then ask every second
       until it answers. Also: does a new transaction, a sleep or a good command put the count back to 0?

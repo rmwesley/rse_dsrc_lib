@@ -24,7 +24,9 @@ logger = logging.getLogger(__name__)
 
 USET_ATTRIBUTE = 124
 OBU_ID_ATTRIBUTE = 24
+ABSENT_ATTRIBUTE = 86       # in no Kapsch memory map: a SET of it can write nothing
 ACCESS_DENIED = 1
+ARGUMENT_ERROR = 2          # among others: the attribute does not exist
 MAX_REFUSALS = 2            # the OBE blocks after three in a row
 MAND_APPLICATIONS = [1, 29]     # 29: the Key Element (EID 16) of a TIS-VL OBE
 
@@ -49,6 +51,23 @@ class Obe:
     @property
     def equipment_ref(self) -> str:
         return f'{self.manufacturer_id:04X}{self.equipment_class:04X}'
+
+
+@dataclass
+class Diagnosis:
+    """Which USET key each element answers to."""
+    keys: dict[int, KeyName | None] = field(default_factory=dict)   # EID -> its key; None: it refused both
+    not_tried: list[int] = field(default_factory=list)              # one more refusal could have blocked the OBE
+    proven: bool = False        # the OBE accepted one key and refused the other, so its answers depend on the key
+
+    @property
+    def verdict(self) -> str:
+        if not self.proven:
+            return 'unproven'
+        names = {name.name.lower() for name in self.keys.values() if name}
+        if self.not_tried or None in self.keys.values():
+            return 'unknown key'
+        return 'mixed' if len(names) > 1 else names.pop()
 
 
 @dataclass
@@ -111,6 +130,62 @@ class KapschPerso:
             for eid in elements:
                 await self._change_one(journal, eid, current, new, name)
 
+    async def diagnose(self, obe: Obe, elements: list[int], keys: dict[KeyName, bytes], after_wait=False) -> Diagnosis:
+        """Find which of these USET keys each element has. Writes nothing to the OBE.
+
+        A USET key cannot be read, and only a SET uses it. So this signs a SET of an attribute the element does not
+        have: a wrong key is refused, the right one gets "the attribute does not exist". The key of the element before
+        is tried first: an OBE whose key change was cut has one place where the key changes, so one refusal.
+        """
+        if len(set(keys.values())) < len(keys):
+            raise PersoError('the two keys are the same: they cannot be told apart')
+        result = Diagnosis(not_tried=list(elements))
+        order, refused = list(keys), False
+        async with self._transaction(obe):
+            journal = self._journal(obe, after_wait)
+            for eid in elements:
+                await self._check_absent(eid)
+            for eid in elements:
+                result.keys[eid] = None
+                result.not_tried.remove(eid)
+                for name in list(order):
+                    if await self._has_key(journal, eid, keys[name]):
+                        result.keys[eid] = name
+                        order.sort(key=lambda other: other is not name)     # stable: this one first
+                        break
+                    refused = True
+                if result.keys[eid] is None and not await self._end_refusals(journal, result, keys):
+                    break
+            known = next((eid for eid, name in result.keys.items() if name), None)
+            if known is not None and not refused:       # every first try passed: would a wrong key be refused?
+                refused = not await self._has_key(journal, known, keys[order[-1]])
+                await self._end_refusals(journal, result, keys)
+            result.proven = known is not None and refused
+        return result
+
+    async def _end_refusals(self, journal: Journal, result: Diagnosis, keys: dict[KeyName, bytes]) -> bool:
+        """One command with a key known to be good, so the OBE's row of refusals ends; False if none is known."""
+        for eid, name in result.keys.items():
+            if name:
+                return await self._has_key(journal, eid, keys[name], ends_refusals=True)
+        return False
+
+    async def _has_key(self, journal: Journal, eid: int, key: bytes, ends_refusals=False) -> bool:
+        """Does this element accept this USET key? Asked with an attribute it does not have, so nothing is written."""
+        nothing = {ABSENT_ATTRIBUTE: ('octetstring', bytes(1))}
+        status = await self._send_signed(journal, eid, nothing, key, ends_refusals)
+        if status not in (ACCESS_DENIED, ARGUMENT_ERROR):
+            raise PersoError(f'element {eid}: Return Status {status} to a SET of attribute {ABSENT_ATTRIBUTE}, which '
+                             'it does not have: stopped, this OBE does not do what its documents say')
+        return status == ARGUMENT_ERROR
+
+    async def _check_absent(self, eid: int) -> None:
+        await self.app.send_get_request(eid, attrIdList=[ABSENT_ATTRIBUTE])
+        status = self.app.answer_to('get-response').get('ret', 0)
+        if status != ARGUMENT_ERROR:
+            raise PersoError(f'element {eid} may have an attribute {ABSENT_ATTRIBUTE} (Return Status {status}): '
+                             'stopped, because a SET could write to it')
+
     async def _change_one(self, journal: Journal, eid: int, current: bytes, new: bytes, name: KeyName) -> None:
         started = journal.elements.get(str(eid), {}).get('kvc') == kvc(new)     # by an earlier run
         journal.note(eid, name, new, 'writing')
@@ -138,21 +213,28 @@ class KapschPerso:
                     raise PersoError(f'element {eid} refused attribute {number}: stopped')
 
     async def _set(self, journal: Journal, eid: int, attributes: dict, key: bytes, secret=False) -> bool:
-        """One SET; False when the OBE refuses the key. Never sends one more after MAX_REFUSALS in a row."""
-        if journal.refusals >= MAX_REFUSALS:
+        """One SET; False when the OBE refuses the key."""
+        status = await self._send_signed(journal, eid, attributes, key, secret=secret)
+        if status not in (0, ACCESS_DENIED):
+            raise PersoError(f'element {eid}: the OBE answered Return Status {status} to a SET of {list(attributes)}')
+        logger.info('element %s, attributes %s: %s', eid, list(attributes), 'refused' if status else 'written')
+        return not status
+
+    async def _send_signed(self, journal: Journal, eid: int, attributes: dict, key: bytes, ends_refusals=False,
+                           secret=False) -> int:
+        """One SET signed with this USET key; its Return Status. Never sends one more after MAX_REFUSALS in a row,
+        unless this key is known to be good (ends_refusals)."""
+        if journal.refusals >= MAX_REFUSALS and not ends_refusals:
             raise PersoError(f'the OBE refused {journal.refusals} commands in a row, a third one would block it: wait, '
                              'make sure of its key, then run this with --after-wait')
         nonce = int.from_bytes(await self.app.get_nonce(eid), 'big')
         credentials = perso_security_operations.compute_kapsch_uset_access_credentials_from_a_provided_uset(nonce, key)
         status = await self.app.send_set_request(eid, credentials, attributes, secret=secret)
-        if status not in (0, ACCESS_DENIED):
-            raise PersoError(f'element {eid}: the OBE answered Return Status {status} to a SET of {list(attributes)}')
         refused = status == ACCESS_DENIED
         if refused or journal.refusals:
             journal.refusals = journal.refusals + 1 if refused else 0
             journal.save()
-        logger.info('element %s, attributes %s: %s', eid, list(attributes), 'refused' if refused else 'written')
-        return not refused
+        return status
 
     def _journal(self, obe: Obe, after_wait: bool) -> Journal:
         journal = Journal.of(obe, self.folder)
@@ -184,7 +266,7 @@ class KapschPerso:
     async def _read_obu_id(self, vst: dict) -> str:
         for eid in (application['eid'] for application in vst['applications'] if application.get('eid')):
             await self.app.send_get_request(eid, attrIdList=[OBU_ID_ATTRIBUTE])
-            for attribute in self.app.last_rs_t_apdu_val[1].get('attributelist', []):
+            for attribute in self.app.answer_to('get-response').get('attributelist', []):
                 if attribute['attributeId'] == OBU_ID_ATTRIBUTE:
                     return attribute['attributeValue'][1].hex().upper()
         raise PersoError('no element of this OBE gives its OBU id (attribute 24)')
