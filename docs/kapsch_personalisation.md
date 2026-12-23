@@ -11,7 +11,7 @@ No key value belongs here, in a log or in a test.
 | [20B] | **TRP-4010-20B AXXES memory map, 803952C (2024): the current OBE** | `C:\dsrc_apps\derived_dsrc_docs\08 - Documentation badge du constructeur\KAPSCH TRP 4010\` |
 | [UNI] | TRP-4010-20B AXXES UNI memory map, 45D100331800-00 (2023) | same |
 | [PL], [VLPL] | TRP-4010-00A memory maps (older OBEs), 803598A1 and 803648A4 | with [TRP] |
-| [SETUP] | OBUSetupLib design, "Brique DSRC generique - encryption-OBUkey.docx" | `C:\specs\obusetup\CDLiv\Projet\01-document\02-conception\` |
+| [SETUP] | OBUSetupLib design, "Brique DSRC generique - encryption-OBUkey.docx", version 0.2 (2016) | `C:\dsrc_apps\dsrc_docs\09 - Documentation antenne\Random docs\01-document\02-conception\`; 2015 version in `C:\specs\obusetup\CDLiv\` |
 | [SETUP-CS] | OBUSetupLib code, `OBEPersonnalization_KAPSCH.cs` | `C:\specs\obusetup\CDLiv\Projet\10-OBE_SETUP\OBESTUPLIB\HWBeacon\` |
 | [POSTHOC] | PostHoc installation manual 8633 803-098 v6.2, p. 34-35 | `C:\specs\posthoc\` |
 
@@ -45,11 +45,13 @@ bytes encrypted with the key. A KVC names a key without showing it, so it may be
 The 20B and UNI use the KEY-2016-017 set, the older 00A the KEY-2008-022 set.
 
 ## Which key an OBE has
-An OBE is in one of **two places**, and each has its key (Wesley, 2026-12-23):
+An OBE is in one of **two places**, and each has its key (Wesley, 2026-12-23). [SETUP] says the same: "there are 2 sets of
+OBE personalization key", the production key "when OBE is in client hands", the provider key "when OBE is in Axxes or
+provider hands":
 
 | Place | USET key | Other names |
 |---|---|---|
-| In stock, new or recycled | **manufacturer** | `Stock` in our secrets and the Kapsch service; "transport", "stockage" in [SETUP] |
+| In stock, new or recycled | **manufacturer** | provider key; `Stock` in our secrets and the Kapsch service; "transport", "stockage" in [SETUP] |
 | With a customer | **customer** (AXXES) | `Exploit` in our secrets; "exploitation" in [SETUP]; client, production |
 
 PostHoc, Kapsch's own tool, works with the same two keys, by their index in the key card (SAM) [POSTHOC]. It writes the
