@@ -6,16 +6,16 @@ No key value belongs here, in a log or in a test.
 ## Sources
 | Short | Document | Where |
 |---|---|---|
-| [TRP] | Kapsch Product Description TRP-4010, DTS8643 293-629 Ed4 | `C:\dsrc_apps\dsrc_docs\kapsch\transponders\` |
+| [TRP] | Kapsch Product Description TRP-4010, DTS8643 293-629 Ed4 | `C:\specs\obes\kapsch_trp4010_ts3203\` |
 | [TS] | Kapsch Device Description PREMID TS3203/1xB, DTS8643 293-621 Ed1 | same |
-| [20B] | **TRP-4010-20B AXXES memory map, 803952C (2024): the current OBE** | `C:\dsrc_apps\derived_dsrc_docs\08 - Documentation badge du constructeur\KAPSCH TRP 4010\` |
+| [20B] | **TRP-4010-20B AXXES memory map, 803952C (2024): the current OBE** | `C:\specs\obes\kapsch_trp4010_ts3203\` |
 | [UNI] | TRP-4010-20B AXXES UNI memory map, 45D100331800-00 (2023) | same |
 | [PL], [VLPL] | TRP-4010-00A memory maps (older OBEs), 803598A1 and 803648A4 | with [TRP] |
-| [SETUP] | OBUSetupLib design, "Brique DSRC generique - encryption-OBUkey.docx", version 0.2 (2016) | `C:\dsrc_apps\dsrc_docs\09 - Documentation antenne\Random docs\01-document\02-conception\`; 2015 version in `C:\specs\obusetup\CDLiv\` |
-| [SETUP-CS] | OBUSetupLib code, `OBEPersonnalization_KAPSCH.cs` | `C:\specs\obusetup\CDLiv\Projet\10-OBE_SETUP\OBESTUPLIB\HWBeacon\` |
-| [POSTHOC] | PostHoc installation manual 8633 803-098 v6.2, p. 34-35 | `C:\specs\posthoc\` |
+| [SETUP] | OBUSetupLib design, "Brique DSRC generique - encryption-OBUkey.docx", version 0.2 (2016) | `C:\specs\applications\obusetup\newer_documents_2016-2020\02-conception\`; 2015 version in `C:\specs\applications\obusetup\CDLiv\` |
+| [SETUP-CS] | OBUSetupLib code, `OBEPersonnalization_KAPSCH.cs` | `C:\specs\applications\obusetup\CDLiv\Projet\10-OBE_SETUP\OBESTUPLIB\HWBeacon\` |
+| [POSTHOC] | PostHoc installation manual 8633 803-098 v6.2, p. 34-35 | `C:\specs\applications\posthoc\` |
 
-The PDFs belong to Kapsch: they are cited, not copied into git. Text versions: `C:\dsrc_apps\derived_dsrc_docs\GEA docs\`.
+The PDFs belong to Kapsch: they are cited, not copied into git. The text versions are next to them.
 
 ## The USET key: write access to everything
 - USET = "unconditional SET", attribute 124, 16 bytes (3-DES), not readable [TRP 4.3.6, table 4.1; PL 5.1].
