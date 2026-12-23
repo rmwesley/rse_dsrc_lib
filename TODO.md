@@ -16,7 +16,8 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
 
 ## Personalisation of Kapsch OBEs (Wesley, 2026-12-23)
 
-Facts and sources: [docs/kapsch_personalisation.md](docs/kapsch_personalisation.md).
+Facts: [docs/kapsch_personalisation.md](docs/kapsch_personalisation.md), design:
+[docs/kapsch_personalisation_design.md](docs/kapsch_personalisation_design.md).
 - [ ] **Repair it**: `dsrc_l7/dsrc_perso_l7.py` and its router call functions that no longer exist, and `send_set_request`
       cannot send. An interrupted key change must be seen, and finished by running it again.
 - [ ] **Never write a key to disk**: `send_req_t_apdu_and_obtain_resp_t_apdu` logs each request in full and stores it in the
