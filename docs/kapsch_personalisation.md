@@ -13,6 +13,7 @@ No key value belongs here, in a log or in a test.
 | [PL], [VLPL] | TRP-4010-00A memory maps (older OBEs), 803598A1 and 803648A4 | with [TRP] |
 | [SETUP] | OBUSetupLib design, "Brique DSRC generique - encryption-OBUkey.docx" | `C:\specs\obusetup\CDLiv\Projet\01-document\02-conception\` |
 | [SETUP-CS] | OBUSetupLib code, `OBEPersonnalization_KAPSCH.cs` | `C:\specs\obusetup\CDLiv\Projet\10-OBE_SETUP\OBESTUPLIB\HWBeacon\` |
+| [POSTHOC] | PostHoc installation manual 8633 803-098 v6.2, p. 34-35 | `C:\specs\posthoc\` |
 
 The PDFs belong to Kapsch: they are cited, not copied into git. Text versions: `C:\dsrc_apps\derived_dsrc_docs\GEA docs\`.
 
@@ -50,6 +51,14 @@ An OBE is in one of **two places**, and each has its key (Wesley, 2026-12-23):
 |---|---|---|
 | In stock, new or recycled | **manufacturer** | `Stock` in our secrets and the Kapsch service; "transport", "stockage" in [SETUP] |
 | With a customer | **customer** (AXXES) | `Exploit` in our secrets; "exploitation" in [SETUP]; client, production |
+
+PostHoc, Kapsch's own tool, works with the same two keys, by their index in the key card (SAM) [POSTHOC]. It writes the
+contract data first and changes the USET key last, as we do:
+
+| OBE | manufacturer key | customer key |
+|---|---|---|
+| CEN and UNI (20B) | 258 | 260 |
+| CEN only (00A) | 262 | 264 |
 
 **"Transport" is not a third key.** In OBUSetupLib, `TransportData` holds *the current value of the key, before the
 change*, whatever the place [SETUP]. It is a role during a rewrite, so we call it the **current** key, next to the **new** key.
