@@ -24,6 +24,11 @@ Facts: [docs/kapsch_personalisation.md](docs/kapsch_personalisation.md), design:
 - [ ] **Try the diagnosis on a healthy OBE, then on the broken ones.** Not known: does a real OBE check the credentials
       before it looks for the attribute? If not, the tool says "unproven".
 - [ ] **Try the personalisation on a real test OBE**, in the order of the design's last section. Until then: never on a customer's OBE.
+- [ ] **USET keys from a Kapsch SAM card, one for each operator** (Wesley, 2026-12-23). To find out: the card reader, the
+      commands, and what Kapsch gives us.
+- [ ] **Local USET keys for TEST only**: off by default, a clear warning each time, and a refusal of any key whose KVC is not
+      on the list of TEST keys. Today `derive_key` asks the key service for any key, with no such check.
+- [ ] **Our own key service**, with a SAM card we issue or an HSM: options and trial in `obu_dsrc_security`.
 - [ ] Write in element 0 (UNI on or off, sounds): it needs the Element Access Key, not the USET key.
 - [ ] **Measure the hacking protection time** for each equipment class, on test OBEs: 3 wrong SETs, then ask every second
       until it answers. Also: does a new transaction, a sleep or a good command put the count back to 0?

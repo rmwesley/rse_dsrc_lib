@@ -21,6 +21,15 @@ running the same thing again**. Never block the OBE, never leave a key on disk.
 
 The old `dsrc_perso_l7.py`, its service and its web API are gone: all of it called functions that no longer exist.
 
+## Where the USET keys come from (Wesley, 2026-12-23)
+1. **A Kapsch SAM card for each operator**: the default. The master keys stay in the card, as with PostHoc.
+2. **Local keys: an option, for TEST only.** DANGER: whoever has a USET master key can rewrite every OBE made with it. So it
+   is off by default, says so in clear words each time, and refuses any key that is not on the list of TEST keys (by KVC).
+3. **Later, maybe: our own key service**, with a SAM card we issue or an HSM.
+
+The code asks for a key without knowing which of these answers. Whatever the source, the new USET key itself leaves it:
+a SET carries it in clear over the radio.
+
 ## The key change
 Two transactions, so that no slow key service is asked while an OBE waits:
 1. **Read**: the VST gives class and AC_CR-KeyRef, attribute 24 the OBU id. Close. Get both keys.
