@@ -15,7 +15,7 @@ OK, NO_OBE_ANSWER = 0x00, 0x09
 
 class KapschObe:
     def __init__(self, keys=None, obu_id='40108000'):
-        self.memory = {eid: {24: ('octetstring', bytes.fromhex(obu_id)), 124: ('octetstring', key)}
+        self.memory = {eid: {24: ('equOBUId', bytes.fromhex(obu_id)), 124: ('octetstring', key)}
                        for eid, key in (keys or {1: MANUFACTURER_KEY, 2: MANUFACTURER_KEY, 3: MANUFACTURER_KEY}).items()}
         self.nonce = 0
         self.refusals = 0           # in a row
@@ -95,7 +95,7 @@ class App(dsrc_l7_rse.RseDsrcL7App):
         if obe.blocked or obe.answers_left == 0:
             raise dsrc_l7_rse.BstTimeout('no OBE')
         self.bac_l7_driver.open = True
-        parameter = bytes(8) + KEY_REF.to_bytes(2, 'big') + bytes(6)
+        parameter = bytes(6) + b'\x02\x02' + KEY_REF.to_bytes(2, 'big') + b'\x02\x04' + bytes(4) 
         vst = {'applications': [{'aid': 1, 'eid': eid, 'parameter': ('octetstring', parameter)} for eid in obe.memory],
                'obeConfiguration': {'manufacturerID': 3, 'equipmentClass': 0x7404}}
         self.last_vst_val = vst

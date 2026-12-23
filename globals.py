@@ -34,6 +34,7 @@ CAMPAIGN_LOG_DIR = LOCAL_STORAGE_DIR / "campaigns"
 TRANSACTIONS_DIR = LOCAL_STORAGE_DIR / "transactions"
 TD_ZONES_DIR = LOCAL_STORAGE_DIR / "td_zones_files"
 PERSO_TASKS_DIR = LOCAL_STORAGE_DIR / "dsrc_perso_tasks"
+PERSO_DIR = LOCAL_STORAGE_DIR / "personalisation"       # one journal per OBE, never a key
 RSE_HOST_UUID_PATH = LOCAL_STORAGE_DIR / "rse_host_uuid.txt"
 
 

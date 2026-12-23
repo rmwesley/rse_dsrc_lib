@@ -1,0 +1,190 @@
+"""Write the contract data and the USET keys of a Kapsch OBE. Facts: docs/kapsch_personalisation.md, and why it works
+this way: docs/kapsch_personalisation_design.md.
+
+In short: three refused commands in a row block the OBE, so this stops after two. A key change that was interrupted is
+finished by running it again. No key is ever logged or stored.
+"""
+import json
+import logging
+from contextlib import asynccontextmanager
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
+from enum import Enum
+from pathlib import Path
+
+from custom_its_decoders.custom_its_per_decoders import (
+    NoCardmeAppPresentInVst, vst_decode_eid_efc_cm_rnd_obe_and_ac_cr_from_any_cardme_app_in_vst)
+from obu_dsrc_security.dsrc_security import perso_security_operations
+
+from ..globals import PERSO_DIR
+from .dsrc_l7_rse import RseDsrcL7App
+
+logger = logging.getLogger(__name__)
+
+USET_ATTRIBUTE = 124
+OBU_ID_ATTRIBUTE = 24
+ACCESS_DENIED = 1
+MAX_REFUSALS = 2            # the OBE blocks after three in a row
+MAND_APPLICATIONS = [1, 29]     # 29: the Key Element (EID 16) of a TIS-VL OBE
+
+
+class KeyName(str, Enum):
+    """The two USET keys an OBE can have; the value is the name in our secrets and in the Kapsch key service."""
+    MANUFACTURER = 'Stock'      # in stock: new or recycled
+    CUSTOMER = 'Exploit'        # with a customer (AXXES)
+
+
+class PersoError(Exception):
+    """Personalisation stopped. The message says why and what to do, and holds no key."""
+
+
+@dataclass(frozen=True)
+class Obe:
+    obu_id: str                 # equOBUId, hex
+    manufacturer_id: int
+    equipment_class: int
+    key_ref: int                # AC_CR-KeyRef: its keys are derived from it
+
+    @property
+    def equipment_ref(self) -> str:
+        return f'{self.manufacturer_id:04X}{self.equipment_class:04X}'
+
+
+@dataclass
+class Journal:
+    """What we did to one OBE, for a person and for the refusals. The OBE stays the truth. Never holds a key."""
+    path: Path
+    refusals: int = 0                                   # in a row, over all runs
+    elements: dict = field(default_factory=dict)        # EID -> {"key": KeyName.name, "state": "writing" or "done"}
+    updated_at: str = ''
+
+    @classmethod
+    def of(cls, obe: Obe, folder: Path) -> 'Journal':
+        path = folder / f'{obe.obu_id}.json'
+        return cls(path, **json.loads(path.read_text(encoding='utf-8'))) if path.exists() else cls(path)
+
+    def save(self) -> None:
+        self.updated_at = datetime.now(timezone.utc).isoformat(timespec='seconds')
+        content = {name: value for name, value in asdict(self).items() if name != 'path'}
+        new = self.path.with_suffix('.new')
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        new.write_text(json.dumps(content, indent=2), encoding='utf-8')
+        new.replace(self.path)
+
+    def note(self, eid: int, key: KeyName, state: str) -> None:
+        self.elements[str(eid)] = {'key': key.name, 'state': state}
+        self.save()
+
+
+def derive_key(obe: Obe, obu_model: str, key: KeyName) -> bytes:
+    """Ask the key service. Slow: never while an OBE waits."""
+    perso_security_operations.check_obu_model(obe.equipment_ref, obu_model)
+    return perso_security_operations.perso_get_uset_derived_key_for_obu_model(obu_model, obe.key_ref, key.value)
+
+
+class KapschPerso:
+    def __init__(self, app: RseDsrcL7App, folder: Path = PERSO_DIR):
+        self.app = app
+        self.folder = folder        # one journal for each OBU id
+
+    async def read(self) -> Obe:
+        """Which OBE is in front of the beacon."""
+        async with self._transaction() as obe:
+            return obe
+
+    async def write(self, obe: Obe, data: dict[int, dict[int, str]], key: bytes, after_wait=False) -> None:
+        """Write {EID: {attribute id: value}}, signed with the USET key the OBE has now. A value is an EfcContainer in
+        hex (its tag first), as in the memory maps."""
+        async with self._transaction(obe):
+            await self._write_all(self._journal(obe, after_wait), data, key)
+
+    async def change_key(self, obe: Obe, elements: list[int], current: bytes, new: bytes, name: KeyName,
+                         data: dict[int, dict[int, str]] | None = None, after_wait=False) -> None:
+        """Give each of these elements the USET key `new`, called `name`; first write `data`, if any. Run it again after
+        an interruption: elements that already have the new key accept it."""
+        async with self._transaction(obe):
+            journal = self._journal(obe, after_wait)
+            await self._write_all(journal, data or {}, current, new)
+            for eid in elements:
+                await self._change_one(journal, eid, current, new, name)
+
+    async def _change_one(self, journal: Journal, eid: int, current: bytes, new: bytes, name: KeyName) -> None:
+        started = journal.elements.get(str(eid), {}).get('key') == name.name        # by an earlier run
+        journal.note(eid, name, 'writing')
+        new_key = {USET_ATTRIBUTE: ('octetstring', new)}
+        for signer in (new, current) if started else (current, new):
+            if await self._set(journal, eid, new_key, signer, secret=True):
+                break
+        else:
+            raise PersoError(f'element {eid} has neither the current nor the new key: stopped, the next ones are '
+                             'unchanged')
+        # Only an element with the new key accepts this, and it changes nothing
+        if signer is current and not await self._set(journal, eid, new_key, new, secret=True):
+            raise PersoError(f'element {eid} accepted the new key but does not use it: stopped')
+        journal.note(eid, name, 'done')
+
+    async def _write_all(self, journal: Journal, data: dict, *keys: bytes) -> None:
+        """Signed with the first of `keys` the element accepts: a half-changed OBE has two."""
+        for eid, attributes in data.items():
+            for number, value in attributes.items():
+                for key in keys:
+                    if await self._set(journal, eid, {number: self._decoded(value)}, key):
+                        keys = (key, *(other for other in keys if other is not key))      # the likely one for the next
+                        break
+                else:
+                    raise PersoError(f'element {eid} refused attribute {number}: stopped')
+
+    async def _set(self, journal: Journal, eid: int, attributes: dict, key: bytes, secret=False) -> bool:
+        """One SET; False when the OBE refuses the key. Never sends one more after MAX_REFUSALS in a row."""
+        if journal.refusals >= MAX_REFUSALS:
+            raise PersoError(f'the OBE refused {journal.refusals} commands in a row, a third one would block it: wait, '
+                             'make sure of its key, then run this with --after-wait')
+        nonce = int.from_bytes(await self.app.get_nonce(eid), 'big')
+        credentials = perso_security_operations.compute_kapsch_uset_access_credentials_from_a_provided_uset(nonce, key)
+        status = await self.app.send_set_request(eid, credentials, attributes, secret=secret)
+        if status not in (0, ACCESS_DENIED):
+            raise PersoError(f'element {eid}: the OBE answered Return Status {status} to a SET of {list(attributes)}')
+        refused = status == ACCESS_DENIED
+        if refused or journal.refusals:
+            journal.refusals = journal.refusals + 1 if refused else 0
+            journal.save()
+        logger.info('element %s, attributes %s: %s', eid, list(attributes), 'refused' if refused else 'written')
+        return not refused
+
+    def _journal(self, obe: Obe, after_wait: bool) -> Journal:
+        journal = Journal.of(obe, self.folder)
+        if after_wait:
+            journal.refusals = 0
+            journal.save()
+        return journal
+
+    @asynccontextmanager
+    async def _transaction(self, expected: Obe | None = None):
+        """An open transaction with the OBE, always closed; PersoError if it is not the `expected` one."""
+        try:
+            _, (_, vst) = await self.app.initialize_transaction(mand_applications=MAND_APPLICATIONS)
+            obe = await self._identify(vst)
+            if expected is not None and obe != expected:
+                raise PersoError(f'another OBE ({obe.obu_id}) is in front of the beacon, not {expected.obu_id}')
+            yield obe
+        finally:
+            await self.app.close_if_open()
+
+    async def _identify(self, vst: dict) -> Obe:
+        try:
+            _, _, key_ref, _ = vst_decode_eid_efc_cm_rnd_obe_and_ac_cr_from_any_cardme_app_in_vst(vst)
+        except NoCardmeAppPresentInVst:
+            raise PersoError('no element of this OBE gives its AC_CR-KeyRef in the VST, so its keys are unknown') from None
+        config = vst['obeConfiguration']
+        return Obe(await self._read_obu_id(vst), config['manufacturerID'], config['equipmentClass'], key_ref)
+
+    async def _read_obu_id(self, vst: dict) -> str:
+        for eid in (application['eid'] for application in vst['applications'] if application.get('eid')):
+            await self.app.send_get_request(eid, attrIdList=[OBU_ID_ATTRIBUTE])
+            for attribute in self.app.last_rs_t_apdu_val[1].get('attributelist', []):
+                if attribute['attributeId'] == OBU_ID_ATTRIBUTE:
+                    return attribute['attributeValue'][1].hex().upper()
+        raise PersoError('no element of this OBE gives its OBU id (attribute 24)')
+
+    def _decoded(self, value_hex: str) -> tuple:
+        return self.app.efc_serializer.decode_attribute(bytes.fromhex(value_hex))
