@@ -1,5 +1,5 @@
 # rse_dsrc_lib
-Runs a DSRC beacon (RSE): EFC (AID 1) and CCC (AID 20) transactions, campaigns, OBU personalization, and the web
+Runs a DSRC beacon (RSE): EFC (AID 1) and CCC (AID 20) transactions, campaigns, OBE personalisation, and the web
 apps around them. It can run alone (`main.py`); on RSE hosts, rse_remote's beacon service drives it and its sync
 service sends the transactions to the central server. On first use, `RseDsrcL7App()` gives the RSE host a UUIDv7
 (`local_file_storage/rse_host_uuid.txt` in the data folder).
@@ -19,7 +19,7 @@ axxes-asn-compiles @ git+https://github.com/rmwesley/axxes_asn_compiles@main
 All paths are in `globals.py`.
 - **Shipped with the code** (read-only once installed): `default_settings/`, `asn_compiles/`, `fronts/web/`.
 - **Machine data** in `C:\ProgramData\rse_dsrc_lib`: `settings/`, `logs/`, `transactions.db`,
-  `local_file_storage/` (campaign CSVs, transaction files, TD zones, personalization tasks, RSE host id). Importing
+  `local_file_storage/` (campaign CSVs, transaction files, TD zones, personalisation journals, RSE host id). Importing
   `globals` creates the folders and copies each missing default setting; a setting changed there is never
   overwritten. Change this PC's settings (beacon name, COM port in `settings/rse_drivers/`) in that folder.
   The OPS1955's port is `"auto"`: the host's end of the Kapsch service's com0com pair

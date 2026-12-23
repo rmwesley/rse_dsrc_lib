@@ -18,10 +18,9 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
 
 Facts: [docs/kapsch_personalisation.md](docs/kapsch_personalisation.md), design:
 [docs/kapsch_personalisation_design.md](docs/kapsch_personalisation_design.md).
-- [ ] **Repair it**: `dsrc_l7/dsrc_perso_l7.py` and its router call functions that no longer exist, and `send_set_request`
-      cannot send. An interrupted key change must be seen, and finished by running it again.
-- [ ] **Never write a key to disk**: `send_req_t_apdu_and_obtain_resp_t_apdu` logs each request in full and stores it in the
-      transaction file, and the BAC L2 log has every byte.
+- [x] Repaired: `dsrc_l7/kapsch_perso.py` and `tools/personalise_obe.py`, on a simulated OBE. No key reaches a file.
+- [ ] **Try it on a real test OBE**, in the order of the design's last section. Until then: never on a customer's OBE.
+- [ ] Write in element 0 (UNI on or off, sounds): it needs the Element Access Key, not the USET key.
 - [ ] **Measure the hacking protection time** for each equipment class, on test OBEs: 3 wrong SETs, then ask every second
       until it answers. Also: does a new transaction, a sleep or a good command put the count back to 0?
 - [ ] Is there a separate storage key, as OBUSetupLib says, or only the manufacturer's?
@@ -54,10 +53,6 @@ in this order; behaviour stays the same except where an item says so.
 ## P1: crashes, hangs, data loss
 
 ### Startup
-- [ ] **FastAPI startup fails.** `RseInitService.start` awaits the sync `build_and_init_rse_app()`, which it calls
-  without `beacon_name`. That function calls `asyncio.run` inside the running loop. On failure, `stop()` calls
-  `dsrc_l7_rse.change_trx_mode`, which no longer exists as a module function. The app it builds is also thrown away.
-  [dsrc_l7_rse_service.py:14](dsrc_l7/dsrc_l7_rse_service.py#L14), [dsrc_l7_rse_service.py:26](dsrc_l7/dsrc_l7_rse_service.py#L26), [dsrc_l7_rse.py:838](dsrc_l7/dsrc_l7_rse.py#L838)
 - [ ] **`asyncio.run` runs inside code that may already be in a loop**: OPS1955 driver creation (`get_rse_driver`;
   `reconnect()` calls it in a thread). [dsrc_l7_rse.py](dsrc_l7/dsrc_l7_rse.py)
 
@@ -65,17 +60,9 @@ in this order; behaviour stays the same except where an item says so.
 - [ ] **Two key scripts call functions that are gone** (found by `ty check`): `check_derived_keys.py` (one argument too many)
   and `tc_td_key_derivation.py` (`get_all_master_keysets`, `get_master_keys_with_device_contract_ref_on_td`). Repair or
   remove them.
-- [ ] **`dsrc_perso_l7.py` uses the old module-level API** (46 of the 55 broken calls `ty check` finds, with its router): `dsrc_l7_rse.last_vst_value`, a two-argument
-  `send_req_t_apdu_and_obtain_resp_t_apdu`, `init_and_close_transaction`, and `build_and_init_rse_app()` without
-  arguments. It needs an `RseDsrcL7App` instance. [dsrc_perso_l7.py:26](dsrc_l7/dsrc_perso_l7.py#L26), [dsrc_perso_l7.py:54](dsrc_l7/dsrc_perso_l7.py#L54)
-- [ ] **`get_ac_cr_key_ref_from_any_cardme_app` raises UnboundLocalError** when no CARDME app is found.
-  [dsrc_perso_l7.py:89](dsrc_l7/dsrc_perso_l7.py#L89)
 - [ ] **Callers do not match the new `initialize_transaction` return shape.** The uncommitted diff changed the
   return to `(bst_value, (choice, vst))`, and the return type hint still says `tuple[dict, dict]`.
   [dsrc_l7_rse.py:349](dsrc_l7/dsrc_l7_rse.py#L349), [dsrc_l7_rse.py:416](dsrc_l7/dsrc_l7_rse.py#L416)
-- [ ] **SET.request is broken in three ways.** `self.t_apdu_container` is never set (AttributeError). `"SET_RQ"` is
-  not a serializer selector. The value is wrapped twice (a `('set-request', ...)` tuple inside `encode`).
-  [dsrc_l7_rse.py:595-643](dsrc_l7/dsrc_l7_rse.py#L595-L643)
 
 ### BAC L2 (serial)
 - [ ] **A read timeout raises IndexError.** `read(1)` returns `b''`, and the code then reads `current_char[0]`.

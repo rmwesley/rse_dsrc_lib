@@ -5,17 +5,7 @@ from fastapi.staticfiles import StaticFiles
 from .dsrc_transaction_data_app import transaction_data_app
 from .toll_domain_zones_app import td_zones_app
 
-from contextlib import asynccontextmanager, AsyncExitStack
-from .personalization_app import personalization_app
 from ..globals import LOG_DIR, WEB_FRONTEND_DIR
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    async with AsyncExitStack() as stack:
-        await stack.enter_async_context(
-            personalization_app.router.lifespan_context(personalization_app)
-        )
-        yield
 
 import logging
 root_logger = logging.getLogger()
@@ -38,7 +28,7 @@ file_handler.setLevel(logging.INFO)
 root_logger.addHandler(file_handler)
 
 
-app = FastAPI(title="Main FastAPI app", lifespan=lifespan)
+app = FastAPI(title="Main FastAPI app")
 
 @app.get('/', include_in_schema=False)
 async def redirect_index_to_hmi():
@@ -50,4 +40,3 @@ app.mount("/hmi", StaticFiles(directory=WEB_FRONTEND_DIR / "tolling_testing_web_
 # Mount the subapps
 app.mount("/dsrc-transactions/", transaction_data_app)
 app.mount("/td_zones", td_zones_app)
-app.mount("/perso_app", personalization_app)

@@ -19,7 +19,7 @@ running the same thing again**. Never block the OBE, never leave a key on disk.
 | Command line | `tools/personalise_obe.py` | thin |
 | Who may do it, history, web page | `rse_remote`, later | policy |
 
-`dsrc_perso_l7.py`, its service and its web API go away: all of it calls functions that no longer exist.
+The old `dsrc_perso_l7.py`, its service and its web API are gone: all of it called functions that no longer exist.
 
 ## The key change
 Two transactions, so that no slow key service is asked while an OBE waits:

@@ -33,14 +33,13 @@ LOCAL_STORAGE_DIR = DATA_DIR / "local_file_storage"
 CAMPAIGN_LOG_DIR = LOCAL_STORAGE_DIR / "campaigns"
 TRANSACTIONS_DIR = LOCAL_STORAGE_DIR / "transactions"
 TD_ZONES_DIR = LOCAL_STORAGE_DIR / "td_zones_files"
-PERSO_TASKS_DIR = LOCAL_STORAGE_DIR / "dsrc_perso_tasks"
 PERSO_DIR = LOCAL_STORAGE_DIR / "personalisation"       # one journal per OBE, never a key
 RSE_HOST_UUID_PATH = LOCAL_STORAGE_DIR / "rse_host_uuid.txt"
 
 
 def prepare_data_dir() -> None:
     """Create the data folders and copy the default settings that are missing. Never overwrites a file."""
-    for folder in (SETTINGS_DIR, CAMPAIGN_LOG_DIR, TRANSACTIONS_DIR, TD_ZONES_DIR, PERSO_TASKS_DIR,
+    for folder in (SETTINGS_DIR, CAMPAIGN_LOG_DIR, TRANSACTIONS_DIR, TD_ZONES_DIR, PERSO_DIR,
                    *(LOG_DIR / sub for sub in LOG_SUBDIRS)):
         folder.mkdir(parents=True, exist_ok=True)
     for default in DEFAULT_SETTINGS_DIR.rglob("*"):
