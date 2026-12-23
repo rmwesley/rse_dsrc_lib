@@ -49,7 +49,10 @@ in this order; behaviour stays the same except where an item says so.
   `reconnect()` calls it in a thread). [dsrc_l7_rse.py](dsrc_l7/dsrc_l7_rse.py)
 
 ### Code not ported to `RseDsrcL7App`
-- [ ] **`dsrc_perso_l7.py` uses the old module-level API**: `dsrc_l7_rse.last_vst_value`, a two-argument
+- [ ] **Two key scripts call functions that are gone** (found by `ty check`): `check_derived_keys.py` (one argument too many)
+  and `tc_td_key_derivation.py` (`get_all_master_keysets`, `get_master_keys_with_device_contract_ref_on_td`). Repair or
+  remove them.
+- [ ] **`dsrc_perso_l7.py` uses the old module-level API** (46 of the 55 broken calls `ty check` finds, with its router): `dsrc_l7_rse.last_vst_value`, a two-argument
   `send_req_t_apdu_and_obtain_resp_t_apdu`, `init_and_close_transaction`, and `build_and_init_rse_app()` without
   arguments. It needs an `RseDsrcL7App` instance. [dsrc_perso_l7.py:26](dsrc_l7/dsrc_perso_l7.py#L26), [dsrc_perso_l7.py:54](dsrc_l7/dsrc_perso_l7.py#L54)
 - [ ] **`get_ac_cr_key_ref_from_any_cardme_app` raises UnboundLocalError** when no CARDME app is found.

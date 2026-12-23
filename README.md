@@ -53,8 +53,21 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ..\axxes_asn_compiles -e ..\custom_its_decoders -e ..\obu_dsrc_security -e ".[dev]"
 .\.venv\Scripts\python.exe -m pytest -q
 ```
-`tests/test_imports.py` imports every module from the installed package; modules that need a beacon DLL, a desktop
-or the secrets folder are skipped with the reason.
+`tests/test_imports.py` imports every module from the installed package; modules that need the secrets folder are
+skipped with the reason.
+
+Two tools read the code without running it (settings and exceptions: `pyproject.toml`). Both suggest, neither decides:
+```powershell
+.\.venv\Scripts\vulture.exe      # code nothing uses
+.\.venv\Scripts\ty.exe check     # calls that cannot work
+```
+On Linux, or anywhere with `uv` and without installing them (ty still reads the packages in `.venv`):
+```bash
+uv tool run vulture
+uv tool run ty check
+# vulture without the settings of pyproject.toml, every option spelled out:
+uv tool run vulture . --exclude .venv,asn_compiles,build --ignore-decorators "@ctx_transaction*"
+```
 
 # Usage exemples
 ## Doing a hardcoded DSRC reading by executing main.py

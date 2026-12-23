@@ -27,7 +27,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "ty>=1.5", "vulture>=2.16"]
 
 # The repository root is the package: modules import each other as rse_dsrc_lib.<package>.<module>.
 # Machine data lives in globals.DATA_DIR; only code and the files below ship.
@@ -48,3 +48,27 @@ packages = [
 
 [tool.setuptools.package-data]
 rse_dsrc_lib = ["default_settings/**/*", "asn_compiles/**/*.json", "fronts/web/**/*"]
+
+# Code nothing uses: run `vulture`. A suggestion, not a verdict: names used only as text must be listed here.
+[tool.vulture]
+paths = ["."]
+exclude = [".venv", "asn_compiles", "build", "snippets"]
+min_confidence = 60
+ignore_decorators = [
+    "@ctx_transaction*",        # called by its name in settings/td_transaction_config.json
+    "@router.*", "@*app.*",     # FastAPI calls them
+    "@pytest.fixture*",
+]
+ignore_names = [
+    "read_beacon_id", "read_communication_config", "read_dsrc_config",      # beacon commands: BeaconCommand.method
+    "describe",                 # BeaconCommand.describe, for the apps (rse_remote)
+    "llc_*", "*_frames", "frames_*", "mac_private_window_reallocations",      # Counters: read with vars() by the apps
+]
+
+# Calls that cannot work (a missing function, a wrong argument): run `ty check`
+[tool.ty.environment]
+python = ".venv"
+root = [".."]                   # this folder is the package: rse_dsrc_lib.dsrc_l7...
+
+[tool.ty.src]
+exclude = ["asn_compiles", "build", "snippets"]
