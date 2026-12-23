@@ -1,0 +1,73 @@
+# Personalising Kapsch OBEs: what the documents say
+
+Personalising = writing an OBE's contract data and keys over DSRC. This page has the facts and where they come from.
+No key value belongs here, in a log or in a test.
+
+## Sources
+| Short | Document | Where |
+|---|---|---|
+| [TRP] | Kapsch Product Description TRP-4010, DTS8643 293-629 Ed4 | `C:\dsrc_apps\dsrc_docs\kapsch\transponders\` |
+| [TS] | Kapsch Device Description PREMID TS3203/1xB, DTS8643 293-621 Ed1 | same |
+| [20B] | **TRP-4010-20B AXXES memory map, 803952C (2024): the current OBE** | `C:\dsrc_apps\derived_dsrc_docs\08 - Documentation badge du constructeur\KAPSCH TRP 4010\` |
+| [UNI] | TRP-4010-20B AXXES UNI memory map, 45D100331800-00 (2023) | same |
+| [PL], [VLPL] | TRP-4010-00A memory maps (older OBEs), 803598A1 and 803648A4 | with [TRP] |
+| [SETUP] | OBUSetupLib design, "Brique DSRC generique - encryption-OBUkey.docx" | `C:\specs\obusetup\CDLiv\Projet\01-document\02-conception\` |
+| [SETUP-CS] | OBUSetupLib code, `OBEPersonnalization_KAPSCH.cs` | `C:\specs\obusetup\CDLiv\Projet\10-OBE_SETUP\OBESTUPLIB\HWBeacon\` |
+
+The PDFs belong to Kapsch: they are cited, not copied into git. Text versions: `C:\dsrc_apps\derived_dsrc_docs\GEA docs\`.
+
+## The USET key: write access to everything
+- USET = "unconditional SET", attribute 124, 16 bytes (3-DES), not readable [TRP 4.3.6, table 4.1; PL 5.1].
+- The OBE compares the access credentials of a SET with its SET key first, then with its USET key. If the USET key
+  matches, the SET is done **even on a "No Write" attribute** [TRP 4.3.6].
+- It is present on every generation: 00A, 20B, UNI [PL, VLPL, 20B, UNI 5.1].
+- So whoever knows the USET key can write the contract, the authentication keys, **and the USET key itself**.
+- **There is one USET key per element (EID)** [SETUP]. Each can hold another value: see "The danger".
+- TIS-VL uses attributes 111 to 118 for its history, so its keys, USET included, are in a Key Element (EID 16)
+  [VLPL, UNI 5.1].
+- Element 0 (System Element) has no USET key. Its access key (attribute 120) is a 4-byte password on the 00A [PL 5.2.1],
+  which cannot be changed [SETUP], and a 3-DES key on the 20B [20B 5.2.1].
+
+### Calculations
+- Access credentials = the first 4 bytes of 3-DES(RndOBE, then four 00 bytes), with the USET key [TRP 4.3.4, SETUP].
+- RndOBE comes in the VST, or from GET_NONCE [SETUP].
+- USET key = 3-DES(master key part 1, OBUGroupID x 4), then 3-DES(master key part 2, OBUGroupID x 4) [PL 5.2.2]. The
+  20B says AC_CR-KeyRef instead [20B 5.2.3]: the same number, sent in the VST. **It is writable on the 20B** (attribute 17):
+  after such a write, the keys no longer match what the VST announces.
+- OBUSetupLib made the new USET key from the EAcK, twice [SETUP, an AXXES requirement]. Ours are derived from a USET
+  master key. The OBE does not care which.
+
+## Which key an OBE has
+An OBE is in one of **two places**, and each has its key (Wesley, 2026-12-23):
+
+| Place | USET key | Other names |
+|---|---|---|
+| In stock, new or recycled | **manufacturer** | `Stock` in our secrets and the Kapsch service; "transport", "stockage" in [SETUP] |
+| With a customer | **customer** (AXXES) | `Exploit` in our secrets; "exploitation" in [SETUP]; client, production |
+
+**"Transport" is not a third key.** In OBUSetupLib, `TransportData` holds *the current value of the key, before the
+change*, whatever the place [SETUP]. It is a role during a rewrite, so we call it the **current** key, next to the **new** key.
+To check: [SETUP] also lists a separate storage key, which the service centre may set before stocking OBEs.
+
+## Hacking protection
+After **3 application commands in a row with wrong access credentials**, the OBE blocks its DSRC communication "for a
+certain time" [TRP 4.3.8 p. 32, TS 4.3.8]. Neither document gives the time. Not to be confused with the 3 seconds an OBE
+stays silent after a RELEASE [TRP, RELEASE command].
+
+| Equipment class | OBE | Time |
+|---|---|---|
+| **7404h** | **TRP-4010-20B (current)** | unknown |
+| 7326h | TRP-4010-10A | unknown |
+| 7327h | TRP-4010-11A | unknown |
+| 7100h | TS3203/10B | unknown |
+| 7101h | TS3203/11B | unknown |
+
+Manufacturer ID 0003h for all [TRP, TS: System Element, Equipment Class]. Also unknown: whether the count survives a new
+transaction or a sleep, and whether one good command puts it back to 0. Until measured, assume the worst for each.
+
+## The danger: an OBE with mixed keys
+The key changes one element at a time. If it stops halfway (the OBE leaves the beam, the beacon fails), some elements
+have the new key and others the current one. Every later SET with one key is then refused by some of the elements, and
+three refusals block the OBE. Today nothing notes which element has which key.
+
+A SET also carries the new key **in clear over the radio**: personalise only where nobody can listen.

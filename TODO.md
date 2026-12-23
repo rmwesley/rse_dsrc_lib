@@ -14,6 +14,18 @@ Library refactor and new features: see [Library roadmap](#library-roadmap) at th
 
 ---
 
+## Personalisation of Kapsch OBEs (Wesley, 2026-12-23)
+
+Facts and sources: [docs/kapsch_personalisation.md](docs/kapsch_personalisation.md).
+- [ ] **Repair it**: `dsrc_l7/dsrc_perso_l7.py` and its router call functions that no longer exist, and `send_set_request`
+      cannot send. An interrupted key change must be seen, and finished by running it again.
+- [ ] **Never write a key to disk**: `send_req_t_apdu_and_obtain_resp_t_apdu` logs each request in full and stores it in the
+      transaction file, and the BAC L2 log has every byte.
+- [ ] **Measure the hacking protection time** for each equipment class, on test OBEs: 3 wrong SETs, then ask every second
+      until it answers. Also: does a new transaction, a sleep or a good command put the count back to 0?
+- [ ] Is there a separate storage key, as OBUSetupLib says, or only the manufacturer's?
+- [ ] Personalise from `rse_remote`, once this works on real OBEs: who may do it, and where each result is kept.
+
 ## Do first: vendor code outside the drivers
 
 Priority (Wesley, 2026-12-21): clean this before a new feature or a third beacon, or each one adds to the mess. The rule
