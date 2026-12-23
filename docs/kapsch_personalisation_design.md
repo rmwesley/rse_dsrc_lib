@@ -45,7 +45,7 @@ succeeds ends the row. After two refusals, a person decides when to try again (`
 
 ## Journal
 One JSON file per OBU id in the lib's data folder, written **before** and after each step: element, `writing` or `done`,
-the name of the key (never its value), refusals, time. It explains an interruption to a person. The OBE stays the truth: a
+the name and check value (KVC) of the key, never the key, refusals, time. It explains an interruption to a person. The OBE stays the truth: a
 lost journal only costs the count of refusals.
 
 ## Keys stay out of files

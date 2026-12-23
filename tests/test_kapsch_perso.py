@@ -4,6 +4,7 @@ import json
 
 import pytest
 from kapsch_obe import CUSTOMER_KEY, KEY_REF, MANUFACTURER_KEY, OTHER_KEY, App, KapschObe
+from obu_dsrc_security.dsrc_security.key_check_values import kvc
 
 from rse_dsrc_lib.dsrc_l7 import dsrc_l7_rse, kapsch_perso
 from rse_dsrc_lib.dsrc_l7.kapsch_perso import KapschPerso, KeyName, PersoError
@@ -41,9 +42,15 @@ def test_the_key_changes_in_every_element_and_back(tmp_path):
     simulated = KapschObe()
     change(simulated, tmp_path)
     assert set(simulated.keys().values()) == {CUSTOMER_KEY} and simulated.refusals == 0
-    assert journal(tmp_path)['elements'] == {str(eid): {'key': 'CUSTOMER', 'state': 'done'} for eid in ELEMENTS}
+    done = {'key': 'CUSTOMER', 'kvc': kvc(CUSTOMER_KEY), 'state': 'done'}
+    assert journal(tmp_path)['elements'] == {str(eid): done for eid in ELEMENTS}
     change(simulated, tmp_path, CUSTOMER_KEY, MANUFACTURER_KEY, KeyName.MANUFACTURER)
     assert set(simulated.keys().values()) == {MANUFACTURER_KEY}
+
+
+def test_the_same_key_twice_is_a_mistake(tmp_path):
+    with pytest.raises(PersoError, match='are the same'):
+        change(KapschObe(), tmp_path, new=MANUFACTURER_KEY)
 
 
 def test_running_it_again_changes_nothing(tmp_path):

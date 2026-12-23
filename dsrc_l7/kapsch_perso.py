@@ -15,6 +15,7 @@ from pathlib import Path
 from custom_its_decoders.custom_its_per_decoders import (
     NoCardmeAppPresentInVst, vst_decode_eid_efc_cm_rnd_obe_and_ac_cr_from_any_cardme_app_in_vst)
 from obu_dsrc_security.dsrc_security import perso_security_operations
+from obu_dsrc_security.dsrc_security.key_check_values import kvc
 
 from ..globals import PERSO_DIR
 from .dsrc_l7_rse import RseDsrcL7App
@@ -55,7 +56,7 @@ class Journal:
     """What we did to one OBE, for a person and for the refusals. The OBE stays the truth. Never holds a key."""
     path: Path
     refusals: int = 0                                   # in a row, over all runs
-    elements: dict = field(default_factory=dict)        # EID -> {"key": KeyName.name, "state": "writing" or "done"}
+    elements: dict = field(default_factory=dict)        # EID -> {"key": its name, "kvc", "state": "writing" or "done"}
     updated_at: str = ''
 
     @classmethod
@@ -71,8 +72,8 @@ class Journal:
         new.write_text(json.dumps(content, indent=2), encoding='utf-8')
         new.replace(self.path)
 
-    def note(self, eid: int, key: KeyName, state: str) -> None:
-        self.elements[str(eid)] = {'key': key.name, 'state': state}
+    def note(self, eid: int, name: KeyName, key: bytes, state: str) -> None:
+        self.elements[str(eid)] = {'key': name.name, 'kvc': kvc(key), 'state': state}
         self.save()
 
 
@@ -102,6 +103,8 @@ class KapschPerso:
                          data: dict[int, dict[int, str]] | None = None, after_wait=False) -> None:
         """Give each of these elements the USET key `new`, called `name`; first write `data`, if any. Run it again after
         an interruption: elements that already have the new key accept it."""
+        if current == new:
+            raise PersoError(f'the current and the new key are the same (KVC {kvc(new)}): nothing done')
         async with self._transaction(obe):
             journal = self._journal(obe, after_wait)
             await self._write_all(journal, data or {}, current, new)
@@ -109,8 +112,8 @@ class KapschPerso:
                 await self._change_one(journal, eid, current, new, name)
 
     async def _change_one(self, journal: Journal, eid: int, current: bytes, new: bytes, name: KeyName) -> None:
-        started = journal.elements.get(str(eid), {}).get('key') == name.name        # by an earlier run
-        journal.note(eid, name, 'writing')
+        started = journal.elements.get(str(eid), {}).get('kvc') == kvc(new)     # by an earlier run
+        journal.note(eid, name, new, 'writing')
         new_key = {USET_ATTRIBUTE: ('octetstring', new)}
         for signer in (new, current) if started else (current, new):
             if await self._set(journal, eid, new_key, signer, secret=True):
@@ -121,7 +124,7 @@ class KapschPerso:
         # Only an element with the new key accepts this, and it changes nothing
         if signer is current and not await self._set(journal, eid, new_key, new, secret=True):
             raise PersoError(f'element {eid} accepted the new key but does not use it: stopped')
-        journal.note(eid, name, 'done')
+        journal.note(eid, name, new, 'done')
 
     async def _write_all(self, journal: Journal, data: dict, *keys: bytes) -> None:
         """Signed with the first of `keys` the element accepts: a half-changed OBE has two."""

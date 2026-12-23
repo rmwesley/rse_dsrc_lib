@@ -6,13 +6,14 @@
 
 change-key: `customer` for an OBE that goes to a customer, `manufacturer` for one that comes back to stock. If it
 is interrupted, run it again. data.json: {"EID": {"attribute id": "EfcContainer in hex"}}.
-Prints no key. Design: docs/kapsch_personalisation_design.md
+Prints no key, only its check value (KVC). Design: docs/kapsch_personalisation_design.md
 """
 import argparse
 import asyncio
 import json
 from pathlib import Path
 
+from obu_dsrc_security.dsrc_security.key_check_values import kvc
 from obu_dsrc_security.dsrc_security.perso_security_operations import uset_key_elements
 
 from ..dsrc_l7.dsrc_l7_rse import BstTimeout, ObuResponseTimeout, build_and_init_rse_app
@@ -42,6 +43,7 @@ async def run(perso: KapschPerso, args: argparse.Namespace) -> None:
     if args.command == 'change-key':
         current, new = await asyncio.gather(*(asyncio.to_thread(derive_key, obe, args.model, name)
                                               for name in (OTHER[args.to], args.to)))
+        print(f'current key KVC {kvc(current)}, new key KVC {kvc(new)}')
         elements = uset_key_elements(args.model)
         await perso.change_key(obe, elements, current, new, args.to, read_data(args.data), args.after_wait)
         print(f'elements {elements} have the {args.to.name.lower()} key')

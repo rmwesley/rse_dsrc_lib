@@ -37,6 +37,12 @@ The PDFs belong to Kapsch: they are cited, not copied into git. Text versions: `
 - OBUSetupLib made the new USET key from the EAcK, twice [SETUP, an AXXES requirement]. Ours are derived from a USET
   master key. The OBE does not care which.
 
+### Names and check values
+Kapsch names its master keys (`KEY-2016-017-1-1`) and gives a key check value, KVC (`8E071A`): the first 3 bytes of eight 00
+bytes encrypted with the key. A KVC names a key without showing it, so it may be printed and stored. The list is in
+`obu_dsrc_security`, `settings/kapsch_master_keys.json`; `tools/list_key_check_values.py` there compares it with our keys.
+The 20B and UNI use the KEY-2016-017 set, the older 00A the KEY-2008-022 set.
+
 ## Which key an OBE has
 An OBE is in one of **two places**, and each has its key (Wesley, 2026-12-23):
 
