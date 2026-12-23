@@ -11,7 +11,7 @@ Status: stage 1 built (2026-12-17). Goal: `OPS1955.json` no longer needs a hand-
 - **[C0C]** com0com's own documentation as installed here: `C:\Program Files (x86)\com0com\ReadMe.txt` and the
   `setupc help` text (read from the strings in `setupc.exe` / `setup.dll`; `setupc` itself needs elevation).
 - **[PC]** Read-only observations on this RSE host (registry, `netstat`, pyserial), 2026-12-17.
-- Kapsch files were under `C:\specs\ops1955\` when read.
+- The Kapsch PDFs are in `C:\dsrc_apps\dsrc_docs\09 - Documentation antenne\Kapsch OPS1955\`.
 
 "Stated" = written in a source. "Inferred" = my conclusion, to be checked.
 
