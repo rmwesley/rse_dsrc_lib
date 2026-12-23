@@ -111,6 +111,11 @@ class DsrcUperSerializer:
     def decode_obe_auth_jval(self, attr_uper:bytes) -> dict:
         return decode_jval(attr_uper, self._attr_container, self._obe_auth_choice_ids_conf)
 
+    def decode_attribute(self, attr_uper:bytes) -> tuple[str, Any]:
+        """An attribute value from its container in UPER (its tag first), as the memory maps write it."""
+        self._attr_container.from_uper(attr_uper)
+        return self._attr_container.get_val()
+
     def encode_t_apdu(self, selector: str, t_apdu_val: Any) -> bytes:
         return encode(selector, t_apdu_val, self._t_apdu_container, self._t_apdu_choice_ids_conf)
 

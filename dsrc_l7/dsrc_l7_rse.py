@@ -97,6 +97,8 @@ def pdu_to_frag_header(pdu:int|None):
     frag_header = bytes([0x81 | (pdu << 3)]) # 0x91, since pdu=0x2
     return frag_header
 
+GET_NONCE = 6       # ActionType (EN 15509, TRP-4010 table 5.7)
+
 RSE_DRIVERS = {'TGBV': tgbv_bac_l7.TgbvBacL7, 'OPS1955': ops1955_bac_l7.Ops1955BacL7}
 
 def beacon_commands(beacon_name: str) -> tuple[BeaconCommand, ...]:
@@ -202,6 +204,13 @@ def verify_obe_auth(last_vst_val, get_st_act_rs_val, rnd_rse_val, attr_container
         else:
             rse_dsrc_l7_logger.critical('[OBE AUTH] ERROR: Fraudulent OBE with invalid Auth keys!!!')
             return False
+
+
+def without_attribute_values(set_request_jval:dict) -> dict:
+    """A SET request as JSON, with its attribute ids but not their values."""
+    ((name, value),) = set_request_jval.items()
+    return {name: value | {'attrList': [{'attributeId': attribute['attributeId'], 'attributeValue': 'secret'}
+                                        for attribute in value['attrList']]}}
 
 
 class BeaconManagerException(Exception):...
@@ -468,7 +477,9 @@ class RseDsrcL7App():
         finally:
             await self.close_if_open()
 
-    async def send_req_t_apdu_and_obtain_resp_t_apdu(self, context:str, t_apdu_val, close_transaction=False) -> dict:
+    async def send_req_t_apdu_and_obtain_resp_t_apdu(self, context:str, t_apdu_val, close_transaction=False,
+                                                      secret=False) -> dict:
+        """secret=True: the request holds a key, so its attribute values go to no log and no transaction file."""
         if close_transaction:
             rse_dsrc_l7_logger.debug(f"Closing Transaction!! Info: BAC L2 command for closing a transaction is 0x06.")
 
@@ -476,17 +487,24 @@ class RseDsrcL7App():
         request_t_apdu_uper = self.uper_serializer.encode_t_apdu(context, t_apdu_val)
         ctx, t_apdu_req_jval = self.uper_serializer.decode_t_apdu_jval(request_t_apdu_uper)
 
-        t_apdu_uper_logger.debug(f'[TX] Rq T-APDU: 0x{request_t_apdu_uper.hex().upper()}')
+        if secret:
+            t_apdu_req_jval = without_attribute_values(t_apdu_req_jval)
+        shown = f'{context}, secret' if secret else f'0x{request_t_apdu_uper.hex().upper()}'
+        t_apdu_uper_logger.debug(f'[TX] Rq T-APDU: {shown}')
 
         fragmented_t_apdu_request = self.frag_header + request_t_apdu_uper
 
         # Sending command!!!
-        bac_l2_response = (await self.bac_l7_driver
-            ._pertel_send_dsrc_l7_command_with_close_transaction_option(
-                fragmented_t_apdu_request,
-                close_transaction
-                )
-        )
+        self.bac_l7_driver.hide_sent = secret
+        try:
+            bac_l2_response = (await self.bac_l7_driver
+                ._pertel_send_dsrc_l7_command_with_close_transaction_option(
+                    fragmented_t_apdu_request,
+                    close_transaction
+                    )
+            )
+        finally:
+            self.bac_l7_driver.hide_sent = False
         bac_l2_error_code = bac_l2_response[1]
         if bac_l2_error_code != 0:
             # OBU Timeout (0x09 error code)
@@ -645,55 +663,33 @@ class RseDsrcL7App():
         return response_t_apdu_value
 
     # SET.request only exists for EFC, LAC UNI (AIDs 1, 20 and 29)! Not for CCC (AID 20).
-    async def send_set_request(self, eid, access_credentials:int, attrList, close_transaction=False):
-        aid = 1
-        # SET.Request is filled with 1 bit valued at 0
+    async def send_set_request(self, eid:int, access_credentials:bytes, attributes:dict[int, tuple[str, Any]],
+                               secret=False) -> int:
+        """Write attributes, {id: value}; return the OBE's Return Status: 0 done, 1 access denied (TRP-4010 table 5.8).
+
+        secret=True for a key: its value goes to no log and no transaction file.
+        """
         set_req_value = {
             'fill': (0, 1),
+            'mode': True,       # confirmed: the OBE answers
             'eid': eid,
-            'mode': True,
             'accessCredentials': access_credentials,
-            'attrList': attrList
+            'attrList': [{'attributeId': number, 'attributeValue': value} for number, value in attributes.items()],
         }
+        await self.send_req_t_apdu_and_obtain_resp_t_apdu("SET_REQ", set_req_value, secret=secret)
+        return self._answer_to('set-response').get('ret', 0)
 
-        rse_dsrc_l7_logger.debug(f"SET.Request value: {set_req_value}")
+    async def get_nonce(self, eid:int) -> bytes:
+        """A new RndOBE, for the access credentials of the next commands."""
+        action = {'mode': True, 'eid': eid, 'actionType': GET_NONCE}
+        await self.send_req_t_apdu_and_obtain_resp_t_apdu("ACTION_REQ", action)
+        return self._answer_to('action-response')['responseParameter'][1]
 
-        t_apdu_with_set_request_value = ('set-request', set_req_value)
-
-        prev = self.t_apdu_container
-        self.t_apdu_container = efc_asn_compilation.EfcDsrcGeneric.T_APDUs
-        response_t_apdu_value = await self.send_req_t_apdu_and_obtain_resp_t_apdu("SET_RQ", t_apdu_with_set_request_value, close_transaction=close_transaction)
-        if self.t_apdu_container._val is None:
-            raise ValueError("Could not set T-APDU ")
-        rse_dsrc_l7_logger.debug(f"SET.Response value: {self.t_apdu_container._val[1]}")
-        self.t_apdu_container = prev
-
-        return response_t_apdu_value
-
-    async def send_set_request_with_eack_ac_cr(self, eid, attrList, close_transaction=False):
-        accessCredentials = self.compute_access_credentials_for_eid(eid)
-        # Get.Request is filled with 1 bit valued at 0
-        set_req_value = {
-            'eid': eid,
-            'accessCredentials': accessCredentials,
-            'attrList': attrList,
-            'fill': (0, 1)
-        }
-
-        efc_asn_compilation.EfcDsrcGeneric.Set_Request.set_val(set_req_value)
-        rse_dsrc_l7_logger.debug(f"SET.Request value: {efc_asn_compilation.EfcDsrcGeneric.Set_Request._val}")
-
-        t_apdu_with_set_request_value = ('setRequest', set_req_value)
-
-        prev = self.t_apdu_container
-        self.t_apdu_container = efc_asn_compilation.EfcDsrcGeneric.T_APDUs
-        response_t_apdu_value = await self.send_req_t_apdu_and_obtain_resp_t_apdu("SET_REQ", t_apdu_with_set_request_value, close_transaction=close_transaction)
-        if self.t_apdu_container._val is None:
-            raise ValueError("Could not set T-APDU ")
-        rse_dsrc_l7_logger.debug(f"SET.Response value: {self.t_apdu_container._val[1]}")
-        self.t_apdu_container = prev
-
-        return response_t_apdu_value
+    def _answer_to(self, expected:str) -> dict:
+        kind, value = self.last_rs_t_apdu_val
+        if kind != expected:
+            raise RuntimeError(f'the OBE answered {kind}, not {expected}')
+        return value
 
     async def send_action_request(
             self,

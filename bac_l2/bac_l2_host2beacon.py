@@ -118,6 +118,8 @@ def is_reply_to(frame: ByteString, command_code: int) -> bool:
 # Sniffing the serial line? Raise the T1/T2 timers (SOURCE_MAX_RESPONSE_MAX_UNIT_INTERVALS,
 # DEST_MAX_REQUEST_MAX_UNIT_INTERVALS, e.g. to 20000) in default_settings/rse_drivers/<beacon>.json
 class BacHost():
+    hide_sent = False       # True while a message with a key goes out: nothing of it is logged
+
     def __init__(self, beacon_name:str, *args, **kwargs):
         """Initialize serial communication (inherited from SerialBase).
         We also initialized the message sender and receiver.
@@ -187,7 +189,7 @@ class BacHost():
 
     # Host transfers a message
     def _transfer_message(self, message_content:bytes):
-        result = self.sender.transfer_message(message_content)
+        result = self.sender.transfer_message(message_content, self.hide_sent)
         return result
 
     # Host receives a message
@@ -290,6 +292,11 @@ class BacHost():
     def close(self):
         self.serial.close()
 
+def shown(sent:bytes, secret:bool) -> str:
+    """What the log says of a message we send: not its content when it holds a key."""
+    return f'({len(sent)} bytes, secret)' if secret else f'0x{sent.hex().upper()}'
+
+
 class BacMsgTransfer():
     def __init__(self, bac_l2_conf, serial_instance: serial.Serial):
         T1:float = bac_l2_conf["SOURCE_MAX_RESPONSE_MAX_UNIT_INTERVALS"] / serial_instance.baudrate
@@ -315,23 +322,23 @@ class BacMsgTransfer():
             else:
                 raise BacL2Exception(f'Invalid control character ({received_char.hex().upper()}) received during message transfer!!!')
 
-    def _write_message(self, message_content:bytes):
+    def _write_message(self, message_content:bytes, secret:bool):
         message_value = wrap_message(message_content)
-        bac_serial_wrapper_logger.debug(f'[BAC L2] Sent message content with STX: 0x{message_value.hex().upper()}')
+        bac_serial_wrapper_logger.debug(f'[BAC L2] Sent message content with STX: {shown(message_value, secret)}')
         self.serial_instance.write(message_value)
 
     # Source transfers a message to destination
-    def transfer_message(self, message_content:bytes):
-        bac_serial_wrapper_logger.info(f'[BAC L2] Sending message content...: 0x{message_content.hex().upper()}')
+    def transfer_message(self, message_content:bytes, secret=False):
+        bac_serial_wrapper_logger.info(f'[BAC L2] Sending message content...: {shown(message_content, secret)}')
 
-        self._write_message(message_content)
+        self._write_message(message_content, secret)
 
         message_transfer_counter = 0
         # Reemit message until ACK is received!
         while not self._msg_ack_received_from_dest():
             if message_transfer_counter > MAX_MSG_TRANSFER_RETRIES:
                 raise BacL2Exception('Exceeded message transfer retry limit!!')
-            self._write_message(message_content)
+            self._write_message(message_content, secret)
             message_transfer_counter += 1
 
         bac_serial_wrapper_logger.debug(f'Sending EOT char (0x04) to beacon (End Of Transmission)...')
