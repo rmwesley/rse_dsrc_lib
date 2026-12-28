@@ -452,6 +452,19 @@ class RseDsrcL7App():
 
         return (bst_value, init_rs_val)
 
+    async def wait_for_obe(self, mand_applications: list[int], seconds: float) -> dict:
+        """Open a transaction with the first OBE that answers within `seconds`, and return its VST; else BstTimeout.
+        For an OBE put in the beam by hand: one BST period is short, above all with a weak battery."""
+        end = asyncio.get_running_loop().time() + seconds
+        while True:
+            try:
+                _, (_, vst) = await self.initialize_transaction(mand_applications=mand_applications)
+                return vst
+            except BstTimeout:
+                if asyncio.get_running_loop().time() >= end:
+                    raise
+                await asyncio.sleep(0.1)
+
     async def close_if_open(self):
         """Close the transaction with an ECHO if it is still open. Log a failure, so the first error stays visible."""
         if not self.bac_l7_driver._is_transaction_in_progress():

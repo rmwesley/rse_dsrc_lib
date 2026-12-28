@@ -107,9 +107,9 @@ class KapschPerso:
         self.app = app
         self.folder = folder        # one journal for each OBU id
 
-    async def read(self) -> Obe:
-        """Which OBE is in front of the beacon."""
-        async with self._transaction() as obe:
+    async def read(self, wait_seconds: float = 0) -> Obe:
+        """Which OBE is in front of the beacon, or comes there within `wait_seconds`."""
+        async with self._transaction(wait_seconds=wait_seconds) as obe:
             return obe
 
     async def write(self, obe: Obe, data: dict[int, dict[int, str]], key: bytes, after_wait=False) -> None:
@@ -244,10 +244,10 @@ class KapschPerso:
         return journal
 
     @asynccontextmanager
-    async def _transaction(self, expected: Obe | None = None):
+    async def _transaction(self, expected: Obe | None = None, wait_seconds: float = 0):
         """An open transaction with the OBE, always closed; PersoError if it is not the `expected` one."""
         try:
-            _, (_, vst) = await self.app.initialize_transaction(mand_applications=MAND_APPLICATIONS)
+            vst = await self.app.wait_for_obe(MAND_APPLICATIONS, wait_seconds)
             obe = await self._identify(vst)
             if expected is not None and obe != expected:
                 raise PersoError(f'another OBE ({obe.obu_id}) is in front of the beacon, not {expected.obu_id}')

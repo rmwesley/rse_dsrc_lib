@@ -19,6 +19,7 @@ from obu_dsrc_security.dsrc_security.perso_security_operations import uset_key_e
 from ..dsrc_l7.dsrc_l7_rse import BstTimeout, ObuResponseTimeout, build_and_init_rse_app
 from ..dsrc_l7.kapsch_perso import KapschPerso, KeyName, PersoError, derive_key
 
+WAIT_SECONDS = 10       # to put the OBE in the beam
 OTHER = {KeyName.CUSTOMER: KeyName.MANUFACTURER, KeyName.MANUFACTURER: KeyName.CUSTOMER}
 
 
@@ -34,7 +35,7 @@ def read_data(path: Path | None) -> dict[int, dict[int, str]]:
 
 
 async def run(perso: KapschPerso, args: argparse.Namespace) -> None:
-    obe = await perso.read()
+    obe = await perso.read(WAIT_SECONDS)
     print(f'OBE {obe.obu_id}, class {obe.equipment_class:04X}h, AC_CR-KeyRef {obe.key_ref:04X}h')
     if args.command == 'write':
         key = await asyncio.to_thread(derive_key, obe, args.model, args.key)
