@@ -63,13 +63,19 @@ def test_the_contracts_are_read_from_the_vst():
         get_eid_in_vst_with_valid_contract_in_td(VST, 'EMPTY', keys)
 
 
-def test_one_of_several_contracts_is_picked(monkeypatch):
-    contracts = list(contracts_in_vst(VST).values())
-    monkeypatch.setattr('builtins.input', lambda prompt: '2')
-    assert set_obe_keyset.pick(contracts).efc_cm == 'B00000000002'
+def test_a_contract_is_picked_by_its_efc_cm_and_shown_with_its_eids(monkeypatch, capsys):
+    contracts = contracts_in_vst(VST)
+    contracts[5] = contracts[3]
+    for answer, efc_cm in (('2', 'B00000000002'), ('a00000000001', 'A00000000001')):
+        monkeypatch.setattr('builtins.input', lambda prompt: answer)
+        assert set_obe_keyset.pick(contracts).efc_cm == efc_cm
+    printed = capsys.readouterr().out
+    assert '1 A00000000001 (EID 2)' in printed and '2 B00000000002 (EID 3, 5)' in printed
     monkeypatch.setattr('builtins.input', lambda prompt: '7')
-    with pytest.raises(set_obe_keyset.MappingError, match='no contract'):
+    with pytest.raises(set_obe_keyset.MappingError, match='sends no EFC-CM'):
         set_obe_keyset.pick(contracts)
+    del contracts[2]
+    assert set_obe_keyset.pick(contracts) == contracts[3]       # only one: not asked
 
 
 def test_the_beacon_waits_for_an_obe_that_comes_later():

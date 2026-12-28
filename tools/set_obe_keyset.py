@@ -1,4 +1,5 @@
-"""Set the master keyset of the OBE in front of the beacon: reads its contract, then asks which known keyset it uses.
+"""Set the master keyset of the OBE in front of the beacon: shows its contracts (EFC-CM) with their elements (EID), then
+asks which known keyset the chosen one uses.
 
     python -m rse_dsrc_lib.tools.set_obe_keyset TGBV [--toll-domain TIS] [--keyset NAME]
 
@@ -21,24 +22,32 @@ EFC_AID = 1
 WAIT_SECONDS = 10       # to put the OBE in the beam
 
 
-async def read_contracts(app: RseDsrcL7App) -> list[Contract]:
-    """The different contracts the OBE sends. The transaction is closed before a person has to answer."""
+async def read_contracts(app: RseDsrcL7App) -> dict[int, Contract]:
+    """The contract of each element (EID). The transaction is closed before a person has to answer."""
     try:
-        return list(dict.fromkeys(contracts_in_vst(await app.wait_for_obe([EFC_AID], WAIT_SECONDS)).values()))
+        return contracts_in_vst(await app.wait_for_obe([EFC_AID], WAIT_SECONDS))
     finally:
         await app.close_if_open()
 
 
-def pick(contracts: list[Contract]) -> Contract:
+def pick(contracts: dict[int, Contract]) -> Contract:
+    """The contract the person picks by its EFC-CM; no question if there is only one. The EIDs only help to choose."""
     if not contracts:
         raise MappingError('this OBE sends no EFC-ContextMark')
-    if len(contracts) == 1:
-        return contracts[0]
-    efc_cm = choose('Contract (EFC-ContextMark)', [ref.efc_cm for ref in contracts]).upper()
-    found = [ref for ref in contracts if ref.efc_cm == efc_cm]
-    if not found:
-        raise MappingError(f'this OBE has no contract {efc_cm!r}')
-    return found[0]
+    eids: dict[Contract, list[str]] = {}
+    for eid, ref in contracts.items():
+        eids.setdefault(ref, []).append(str(eid))
+    lines = {f'{ref.efc_cm} (EID {", ".join(found)})': ref for ref, found in eids.items()}
+    first = next(iter(eids))
+    print(f'OBE: manufacturer {first.manufacturer_id}, class {first.equipment_class}')
+    if len(lines) == 1:
+        print('EFC-CM', *lines)
+        return first
+    answer = choose('EFC-CM', list(lines))
+    for line, ref in lines.items():
+        if answer.upper() in (line.upper(), ref.efc_cm):
+            return ref
+    raise MappingError(f'this OBE sends no EFC-CM {answer!r}')
 
 
 def main() -> None:
@@ -50,7 +59,6 @@ def main() -> None:
     args = parser.parse_args()
     try:
         ref = pick(asyncio.run(read_contracts(build_and_init_rse_app(args.beacon))))
-        print('OBE contract:', *ref)
         ask_and_set_keyset(ref, args.toll_domain, args.keyset, args.secrets)
     except BstTimeout:
         raise SystemExit(f'no OBE answered in {WAIT_SECONDS} s: nothing changed') from None
