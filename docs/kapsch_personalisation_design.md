@@ -60,6 +60,7 @@ checks it first):
 - **Few refusals.** The key of the element before is tried first. A key change that was cut has one place where the key
   changes, so one refusal, or two when the first element has the second key. After two in a row it sends a command with
   a key known to be good, or stops.
+- **EID 1 is left out**: it is VIA-T2, so its key can be of another issuer. `--elements 1` asks it.
 - **It proves itself.** If the OBE never gave both answers, the result is "unproven", not a guess. When no key was
   refused, one wrong key is tried on purpose.
 - An element that refuses both keys has another key, or one derived from another AC_CR-KeyRef (writable on the 20B).

@@ -21,6 +21,10 @@ Facts: [docs/kapsch_personalisation.md](docs/kapsch_personalisation.md), design:
 - [x] Repaired: `dsrc_l7/kapsch_perso.py` and `tools/personalise_obe.py`, on a simulated OBE. No key reaches a file.
 - [x] Find which key each element of a half-personalised OBE has, without writing: `tools/diagnose_obe.py`, on a simulated
       OBE.
+- [ ] **`personalise_obe change-key` asks EID 1 too**, which is VIA-T2 and can have a key of another issuer: it would be refused
+  and stop the run before the other elements. Decide with Wesley: leave EID 1 out, as `diagnose_obe` does?
+- [ ] **USET keys of the TRP-4010-00A (7326h)**: `TRP_4010_00A_PL` has no `uset_mk_info`, so no 00A can be diagnosed. The
+  manufacturer key (KVC 09D7F1, 0074D5) is only in older key files; the customer key is not confirmed.
 - [ ] **Try the diagnosis on a healthy OBE, then on the broken ones.** Not known: does a real OBE check the credentials
       before it looks for the attribute? If not, the tool says "unproven".
 - [ ] **Try the personalisation on a real test OBE**, in the order of the design's last section. Until then: never on a customer's OBE.

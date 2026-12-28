@@ -26,6 +26,8 @@ The PDFs belong to Kapsch: they are cited, not copied into git. The text version
 - **There is one USET key per element (EID)** [SETUP]. Each can hold another value: see "The danger".
 - TIS-VL uses attributes 111 to 118 for its history, so its keys, USET included, are in a Key Element (EID 16)
   [VLPL, UNI 5.1].
+- **EID 1 is always VIA-T2** (Wesley, 2026-12-28): that toll domain makes every OBE use it. Its keys, USET included, can be
+  of the issuer of that contract (RESSA), not one of our two. The other elements should have ours.
 - Element 0 (System Element) has no USET key. Its access key (attribute 120) is a 4-byte password on the 00A [PL 5.2.1],
   which cannot be changed [SETUP], and a 3-DES key on the 20B [20B 5.2.1].
 

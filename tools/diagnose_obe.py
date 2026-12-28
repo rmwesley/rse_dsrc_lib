@@ -4,7 +4,8 @@
 
 For an OBE that was moved during its personalisation. A USET key cannot be read, so each element is asked with the two
 keys. Three refusals in a row block an OBE for a time: this stops after two. An OBE that another tool just failed on may
-have refusals already: let it rest first. Prints no key, only its check value (KVC).
+have refusals already: let it rest first. EID 1 is left out: it is always VIA-T2, so its key can be of another issuer
+(RESSA); --elements 1 asks it. Prints no key, only its check value (KVC).
 Facts and design: docs/kapsch_personalisation.md, docs/kapsch_personalisation_design.md
 """
 import argparse
@@ -18,6 +19,7 @@ from obu_dsrc_security.dsrc_security.perso_security_operations import (InvalidOb
 from ..dsrc_l7.dsrc_l7_rse import BstTimeout, ObuResponseTimeout, build_and_init_rse_app
 from ..dsrc_l7.kapsch_perso import Diagnosis, KapschPerso, KeyName, PersoError, derive_key
 
+VIA_T2_EID = 1          # VIA-T2 makes every OBE use this element, with the keys of the issuer of that contract
 WAIT_SECONDS = 10       # to put the OBE in the beam
 ADVICE = {
     'manufacturer': 'every element has the manufacturer key: as in stock',
@@ -30,6 +32,14 @@ ADVICE = {
 }
 
 
+def our_elements(model: str) -> list[int]:
+    """The elements whose USET key should be one of our two."""
+    elements = uset_key_elements(model)
+    if VIA_T2_EID in elements:
+        print(f'element {VIA_T2_EID} left out: VIA-T2, its key can be of another issuer')
+    return [eid for eid in elements if eid != VIA_T2_EID]
+
+
 async def diagnose(perso: KapschPerso, args: argparse.Namespace) -> Diagnosis:
     obe = await perso.read(WAIT_SECONDS)
     print(f'OBE {obe.obu_id}, class {obe.equipment_class:04X}h, AC_CR-KeyRef {obe.key_ref:04X}h')
@@ -38,7 +48,7 @@ async def diagnose(perso: KapschPerso, args: argparse.Namespace) -> Diagnosis:
     values = await asyncio.gather(*(asyncio.to_thread(derive_key, obe, model, name) for name in KeyName))
     keys = dict(zip(KeyName, values))
     print(', '.join(f'{name.name.lower()} key KVC {kvc(key)}' for name, key in keys.items()))
-    return await perso.diagnose(obe, args.elements or uset_key_elements(model), keys, args.after_wait)
+    return await perso.diagnose(obe, args.elements or our_elements(model), keys, args.after_wait)
 
 
 def show(diagnosis: Diagnosis) -> None:
@@ -54,7 +64,7 @@ def main() -> None:
     parser.add_argument('beacon', help="the beacon's settings name: TGBV, OPS1955")
     parser.add_argument('--model', help='e.g. TRP_4010_20B_PL; default: found by its equipment class')
     parser.add_argument('--elements', type=int, nargs='+', metavar='EID',
-                        help='only these; default: all with a USET key')
+                        help='only these; default: all with a USET key but EID 1 (VIA-T2)')
     parser.add_argument('--after-wait', action='store_true', help='after two refusals: the OBE has rested, go on')
     args = parser.parse_args()
     perso = KapschPerso(build_and_init_rse_app(args.beacon))

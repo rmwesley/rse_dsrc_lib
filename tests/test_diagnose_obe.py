@@ -19,6 +19,7 @@ def run(tmp_path, monkeypatch, capsys):
     """Run the command line on a simulated OBE; what it printed. The OBE's memory must stay as it was."""
     monkeypatch.setattr(diagnose_obe, 'derive_key', lambda obe, model, name: KEYS[name])
     monkeypatch.setattr(diagnose_obe, 'uset_key_elements', lambda model: [1, 2, 3])
+    monkeypatch.setattr(diagnose_obe, 'VIA_T2_EID', None)      # these tests count the elements from 1
     monkeypatch.setattr(diagnose_obe, 'obu_model_of', lambda equipment_ref: f'MODEL_OF_{equipment_ref}')
     monkeypatch.setattr(diagnose_obe, 'KapschPerso', lambda app: kapsch_perso.KapschPerso(app, tmp_path))
     monkeypatch.setattr(dsrc_l7_rse.disk_transaction_persistence, 'add_t_apdu_data_to_transaction_data',
@@ -116,3 +117,11 @@ def test_without_the_key_service_no_key_is_tried(run, monkeypatch):
     with pytest.raises(SystemExit, match='stopped: the USET key service'):
         run(simulated)
     assert simulated.nonce == 0
+
+
+def test_the_via_t2_element_is_asked_only_by_name(run, monkeypatch):
+    monkeypatch.setattr(diagnose_obe, 'VIA_T2_EID', 1)
+    printed = run(obe(OTHER, C, C))
+    assert 'element 1 left out' in printed and 'element 1:' not in printed
+    assert 'element 3: customer' in printed and 'every element has the customer key' in printed
+    assert 'element 1: neither' in run(obe(OTHER, C, C), '--elements', '1')
