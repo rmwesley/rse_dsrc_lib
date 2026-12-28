@@ -19,6 +19,7 @@ def run(tmp_path, monkeypatch, capsys):
     """Run the command line on a simulated OBE; what it printed. The OBE's memory must stay as it was."""
     monkeypatch.setattr(diagnose_obe, 'derive_key', lambda obe, model, name: KEYS[name])
     monkeypatch.setattr(diagnose_obe, 'uset_key_elements', lambda model: [1, 2, 3])
+    monkeypatch.setattr(diagnose_obe, 'obu_model_of', lambda equipment_ref: f'MODEL_OF_{equipment_ref}')
     monkeypatch.setattr(diagnose_obe, 'KapschPerso', lambda app: kapsch_perso.KapschPerso(app, tmp_path))
     monkeypatch.setattr(dsrc_l7_rse.disk_transaction_persistence, 'add_t_apdu_data_to_transaction_data',
                         lambda *args: None)
@@ -26,7 +27,7 @@ def run(tmp_path, monkeypatch, capsys):
     def run_on(simulated, *words):
         before = copy.deepcopy(simulated.memory)
         monkeypatch.setattr(diagnose_obe, 'build_and_init_rse_app', lambda beacon: App(simulated))
-        monkeypatch.setattr('sys.argv', ['diagnose_obe', 'TGBV', '--model', 'M', *words])
+        monkeypatch.setattr('sys.argv', ['diagnose_obe', 'TGBV', *words])
         try:
             diagnose_obe.main()
         finally:
@@ -100,3 +101,8 @@ def test_two_equal_keys_are_a_mistake(run, monkeypatch):
     monkeypatch.setitem(KEYS, KeyName.CUSTOMER, M)
     with pytest.raises(SystemExit, match='cannot be told apart'):
         run(obe(M, M, M))
+
+
+def test_the_model_comes_from_the_obe_or_from_the_command(run):
+    assert 'model MODEL_OF_0003' in run(obe(M, M, M))
+    assert 'model NAMED\n' in run(obe(M, M, M), '--model', 'NAMED')

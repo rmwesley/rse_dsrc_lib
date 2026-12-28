@@ -1,6 +1,6 @@
 """Find which USET key each element of a Kapsch OBE has: manufacturer, customer, or a mix. Writes nothing to the OBE.
 
-    python -m rse_dsrc_lib.tools.diagnose_obe TGBV --model TRP_4010_20B_PL
+    python -m rse_dsrc_lib.tools.diagnose_obe TGBV
 
 For an OBE that was moved during its personalisation. A USET key cannot be read, so each element is asked with the two
 keys. Three refusals in a row block an OBE for a time: this stops after two. An OBE that another tool just failed on may
@@ -11,7 +11,8 @@ import argparse
 import asyncio
 
 from obu_dsrc_security.dsrc_security.key_check_values import kvc
-from obu_dsrc_security.dsrc_security.perso_security_operations import InvalidObuModel, uset_key_elements
+from obu_dsrc_security.dsrc_security.perso_security_operations import (InvalidObuModel, obu_model_of,
+                                                                          uset_key_elements)
 
 from ..dsrc_l7.dsrc_l7_rse import BstTimeout, ObuResponseTimeout, build_and_init_rse_app
 from ..dsrc_l7.kapsch_perso import Diagnosis, KapschPerso, KeyName, PersoError, derive_key
@@ -30,10 +31,12 @@ ADVICE = {
 async def diagnose(perso: KapschPerso, args: argparse.Namespace) -> Diagnosis:
     obe = await perso.read()
     print(f'OBE {obe.obu_id}, class {obe.equipment_class:04X}h, AC_CR-KeyRef {obe.key_ref:04X}h')
-    values = await asyncio.gather(*(asyncio.to_thread(derive_key, obe, args.model, name) for name in KeyName))
+    model = args.model or obu_model_of(obe.equipment_ref)
+    print(f'model {model}')
+    values = await asyncio.gather(*(asyncio.to_thread(derive_key, obe, model, name) for name in KeyName))
     keys = dict(zip(KeyName, values))
     print(', '.join(f'{name.name.lower()} key KVC {kvc(key)}' for name, key in keys.items()))
-    return await perso.diagnose(obe, args.elements or uset_key_elements(args.model), keys, args.after_wait)
+    return await perso.diagnose(obe, args.elements or uset_key_elements(model), keys, args.after_wait)
 
 
 def show(diagnosis: Diagnosis) -> None:
@@ -47,7 +50,7 @@ def show(diagnosis: Diagnosis) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('beacon', help="the beacon's settings name: TGBV, OPS1955")
-    parser.add_argument('--model', required=True, help='its model in obu_dsrc_security, e.g. TRP_4010_20B_PL')
+    parser.add_argument('--model', help='e.g. TRP_4010_20B_PL; default: found by its equipment class')
     parser.add_argument('--elements', type=int, nargs='+', metavar='EID',
                         help='only these; default: all with a USET key')
     parser.add_argument('--after-wait', action='store_true', help='after two refusals: the OBE has rested, go on')
