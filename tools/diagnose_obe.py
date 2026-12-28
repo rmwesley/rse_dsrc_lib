@@ -10,6 +10,7 @@ Facts and design: docs/kapsch_personalisation.md, docs/kapsch_personalisation_de
 import argparse
 import asyncio
 
+from obu_dsrc_security.dsrc_security.kapsch_http_uset_key_obtention import KapschHttpWsError
 from obu_dsrc_security.dsrc_security.key_check_values import kvc
 from obu_dsrc_security.dsrc_security.perso_security_operations import (InvalidObuModel, obu_model_of,
                                                                           uset_key_elements)
@@ -59,7 +60,7 @@ def main() -> None:
     perso = KapschPerso(build_and_init_rse_app(args.beacon))
     try:
         show(asyncio.run(diagnose(perso, args)))
-    except (PersoError, InvalidObuModel) as error:
+    except (PersoError, InvalidObuModel, KapschHttpWsError) as error:
         raise SystemExit(f'stopped: {error}') from None
     except (BstTimeout, ObuResponseTimeout) as error:
         raise SystemExit(f'the OBE does not answer ({type(error).__name__}): it left the beam, or it is blocked after '

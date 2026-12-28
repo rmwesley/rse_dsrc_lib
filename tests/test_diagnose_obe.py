@@ -106,3 +106,13 @@ def test_two_equal_keys_are_a_mistake(run, monkeypatch):
 def test_the_model_comes_from_the_obe_or_from_the_command(run):
     assert 'model MODEL_OF_0003' in run(obe(M, M, M))
     assert 'model NAMED\n' in run(obe(M, M, M), '--model', 'NAMED')
+
+
+def test_without_the_key_service_no_key_is_tried(run, monkeypatch):
+    def no_service(*args):
+        raise diagnose_obe.KapschHttpWsError('the USET key service does not answer')
+    monkeypatch.setattr(diagnose_obe, 'derive_key', no_service)
+    simulated = obe(M, M, M)
+    with pytest.raises(SystemExit, match='stopped: the USET key service'):
+        run(simulated)
+    assert simulated.nonce == 0
