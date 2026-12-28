@@ -1,5 +1,7 @@
 import logging
 
+from obu_dsrc_security.dsrc_security.keyset_mapping import Contract, contract
+
 from . import tc_manage_toll_domains
 from .key_store import KeyStore
 
@@ -8,30 +10,23 @@ class NoValidObeEfcmFoundInVst(Exception):
 
 dsrc_contracts_logger = logging.getLogger(__name__)
 
+def contracts_in_vst(vst_value: dict) -> dict[int, Contract]:
+    """The contract of each element (EID) in the VST that gives its EFC-CM, in the order of the VST."""
+    config = vst_value['obeConfiguration']
+    ids = f"{config['manufacturerID']:04X}", f"{config['equipmentClass']:04X}"
+    # The parameter is OPTIONAL in the VST: without it, no EFC-CM. It starts with the EFC-CM (6 bytes)
+    return {application['eid']: contract(*ids, application['parameter'][1][:6].hex())
+            for application in vst_value['applications']
+            if 'parameter' in application and len(application['parameter'][1]) >= 6}
+
 def get_eid_in_vst_with_valid_contract_in_td(vst_value: dict, td_name: str, keys: KeyStore) -> int:
     """Get EID in VST with a valid EFC-CM for a given Toll Domain."""
-    available_applications_list = vst_value['applications']
-
-    obe_config = vst_value['obeConfiguration']
-    equipment_class = obe_config['equipmentClass']
-    manufacturer_id = obe_config['manufacturerID']
-    dsrc_contracts_logger.info(f'OBU equipment ref: 0x{manufacturer_id:04X}{equipment_class:04X}')
-
-    obu_contract_ref_list = []
-    for application_data in available_applications_list:
-        if 'parameter' not in application_data:
-            # OPTIONAL in the VST: no parameter, no EFC-CM
-            continue
-        app_parameter_type, app_parameter_value = application_data['parameter']
-        efc_cm_bytes = app_parameter_value[0:6]
-
-        efc_cm_hex = efc_cm_bytes.hex().upper()
-        dsrc_contracts_logger.debug(f'EFC-CM: 0x{efc_cm_hex}')
-
-        obu_contract_ref = f'{efc_cm_hex}{manufacturer_id:04X}{equipment_class:04X}'
-        obu_contract_ref_list.append(obu_contract_ref)
+    contracts = contracts_in_vst(vst_value)
+    obu_contract_ref_list = [ref.efc_cm + ref.manufacturer_id + ref.equipment_class for ref in contracts.values()]
+    dsrc_contracts_logger.info(f'OBU contract refs: {obu_contract_ref_list}')
+    for eid, obu_contract_ref in zip(contracts, obu_contract_ref_list):
         if keys.knows_contract(td_name, obu_contract_ref):
-            return application_data['eid']
+            return eid
     dsrc_contracts_logger.error(f'No valid EFC-CM found in TD ({td_name}) for OBU Eq Refs: {obu_contract_ref_list}')
     raise NoValidObeEfcmFoundInVst(f'No valid EFC-CM found in TD ({td_name}) for OBU Eq Refs: {obu_contract_ref_list}')
 
