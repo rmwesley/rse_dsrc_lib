@@ -27,10 +27,10 @@ def secrets(tmp_path):
     return tmp_path
 
 
-def run(monkeypatch, secrets, app, answers):
+def run(monkeypatch, secrets, app, answers, *words):
     monkeypatch.setattr(set_obe_keyset, 'build_and_init_rse_app', lambda beacon: app)
     monkeypatch.setattr(set_obe_keyset, 'WAIT_SECONDS', 0)
-    monkeypatch.setattr('sys.argv', ['set_obe_keyset', 'TGBV', '--secrets', str(secrets)])
+    monkeypatch.setattr('sys.argv', ['set_obe_keyset', 'TGBV', '--secrets', str(secrets), *words])
 
     def answer(prompt):
         assert not app.bac_l7_driver.open       # no OBE waits while a person thinks
@@ -45,6 +45,12 @@ def test_the_contract_of_the_obe_gets_the_chosen_keyset(monkeypatch, secrets):
     saved = run(monkeypatch, secrets, App(obe), ['1', 'fake_b', 'y'])
     assert saved == {'FAKE_TD': {'0003': {'7404': {'000000000000': 'fake_b'}}}}
     assert (secrets / config.TC_KEYSET_NAMES_FILE.replace('.json', '.10.4.json')).exists()
+
+
+def test_an_obe_with_a_keyset_is_left_alone_unless_override(monkeypatch, secrets):
+    run(monkeypatch, secrets, App(KapschObe()), ['1', 'fake_b', 'y'])
+    assert 'fake_b' in str(run(monkeypatch, secrets, App(KapschObe()), ['1']))
+    assert 'fake_a' in str(run(monkeypatch, secrets, App(KapschObe()), ['1', 'fake_a', 'y'], '--override'))
 
 
 def test_without_an_obe_nothing_is_asked(monkeypatch, secrets):

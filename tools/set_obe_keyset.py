@@ -1,7 +1,9 @@
 """Set the master keyset of the OBE in front of the beacon: shows its contracts (EFC-CM) with their elements (EID), then
 asks which known keyset the chosen one uses.
 
-    python -m rse_dsrc_lib.tools.set_obe_keyset TGBV [--toll-domain TIS] [--keyset NAME]
+    python -m rse_dsrc_lib.tools.set_obe_keyset TGBV [--toll-domain TIS] [--keyset NAME] [--override]
+
+A contract that has a keyset in that toll domain already is left alone, unless --override.
 
 Only for an OBE you trust: this believes the ids it sends and does not check that the keyset is the right one. Writes
 nothing to the OBE. Saves the mapping of obu_dsrc_security as its next patch version, after a `y`; a program that runs
@@ -55,11 +57,12 @@ def main() -> None:
     parser.add_argument('beacon', help="the beacon's settings name: TGBV, OPS1955")
     parser.add_argument('--toll-domain')
     parser.add_argument('--keyset')
+    parser.add_argument('--override', action='store_true', help='set it again if the contract has a keyset already')
     parser.add_argument('--secrets', type=Path, default=config.SECRETS_DIR)
     args = parser.parse_args()
     try:
         ref = pick(asyncio.run(read_contracts(build_and_init_rse_app(args.beacon))))
-        ask_and_set_keyset(ref, args.toll_domain, args.keyset, args.secrets)
+        ask_and_set_keyset(ref, args.toll_domain, args.keyset, args.override, args.secrets)
     except BstTimeout:
         raise SystemExit(f'no OBE answered in {WAIT_SECONDS} s: nothing changed') from None
     except (MappingError, secret_files.SecretFileMissing) as error:
