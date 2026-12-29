@@ -87,6 +87,15 @@ signature is made another way.
 
 The tool answers "which toll keyset?". `tools/diagnose_obe.py` answers "which USET key?", so who can write to the OBE.
 
+## Yunex OBU-C3081 (manufacturer 0007h)
+From Wesley, 2026-12-29, and one PL OBE read that day (class 5113h, contract `B28031000A8D` in EID 4):
+- **No USET key**: those are Kapsch's. Yunex OBEs are managed over the mobile network (GSM), not over DSRC. So `diagnose_obe` and
+  `personalise_obe` are for Kapsch only, and say so.
+- **TIS is open**: EN 15509 level 0. The VST gives the EFC-CM alone, no AC_CR-KeyRef and no RndOBE, so there are no access
+  credentials to refuse. The OBE still signs, so `find_obe_keysets` works on it.
+- **Blocking after refusals** is Kapsch's hacking protection (803952C). We know of none on Yunex. Not tested on its contracts
+  that do want access credentials, so `find_obe_keysets` keeps its limit of two refusals for every maker.
+
 ## To do
 1. Confirm the roles of 111 and 115 with AXXES. If they are the pair, send a second GET_STAMPED with 115 for the
    claim (CCC Status phase) and store that MAC; only a TSP key can check it.
