@@ -4,11 +4,9 @@ this way: docs/kapsch_personalisation_design.md.
 In short: three refused commands in a row block the OBE, so this stops after two. A key change that was interrupted is
 finished by running it again. No key is ever logged or stored.
 """
-import json
 import logging
 from contextlib import asynccontextmanager
-from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
@@ -19,15 +17,13 @@ from obu_dsrc_security.dsrc_security.key_check_values import kvc
 
 from ..globals import PERSO_DIR
 from .dsrc_l7_rse import RseDsrcL7App
+from .obe_journal import ACCESS_DENIED, Journal, read_obu_id
 
 logger = logging.getLogger(__name__)
 
 USET_ATTRIBUTE = 124
-OBU_ID_ATTRIBUTE = 24
 ABSENT_ATTRIBUTE = 86       # in no Kapsch memory map: a SET of it can write nothing
-ACCESS_DENIED = 1
 ARGUMENT_ERROR = 2          # among others: the attribute does not exist
-MAX_REFUSALS = 2            # the OBE blocks after three in a row
 MAND_APPLICATIONS = [1, 29]     # 29: the Key Element (EID 16) of a TIS-VL OBE
 
 
@@ -70,32 +66,6 @@ class Diagnosis:
         return 'mixed' if len(names) > 1 else names.pop()
 
 
-@dataclass
-class Journal:
-    """What we did to one OBE, for a person and for the refusals. The OBE stays the truth. Never holds a key."""
-    path: Path
-    refusals: int = 0                                   # in a row, over all runs
-    elements: dict = field(default_factory=dict)        # EID -> {"key": its name, "kvc", "state": "writing" or "done"}
-    updated_at: str = ''
-
-    @classmethod
-    def of(cls, obe: Obe, folder: Path) -> 'Journal':
-        path = folder / f'{obe.obu_id}.json'
-        return cls(path, **json.loads(path.read_text(encoding='utf-8'))) if path.exists() else cls(path)
-
-    def save(self) -> None:
-        self.updated_at = datetime.now(timezone.utc).isoformat(timespec='seconds')
-        content = {name: value for name, value in asdict(self).items() if name != 'path'}
-        new = self.path.with_suffix('.new')
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        new.write_text(json.dumps(content, indent=2), encoding='utf-8')
-        new.replace(self.path)
-
-    def note(self, eid: int, name: KeyName, key: bytes, state: str) -> None:
-        self.elements[str(eid)] = {'key': name.name, 'kvc': kvc(key), 'state': state}
-        self.save()
-
-
 def derive_key(obe: Obe, obu_model: str, key: KeyName) -> bytes:
     """Ask the key service. Slow: never while an OBE waits."""
     perso_security_operations.check_obu_model(obe.equipment_ref, obu_model)
@@ -116,7 +86,7 @@ class KapschPerso:
         """Write {EID: {attribute id: value}}, signed with the USET key the OBE has now. A value is an EfcContainer in
         hex (its tag first), as in the memory maps."""
         async with self._transaction(obe):
-            await self._write_all(self._journal(obe, after_wait), data, key)
+            await self._write_all(Journal.of(obe.obu_id, self.folder, after_wait), data, key)
 
     async def change_key(self, obe: Obe, elements: list[int], current: bytes, new: bytes, name: KeyName,
                          data: dict[int, dict[int, str]] | None = None, after_wait=False) -> None:
@@ -125,7 +95,7 @@ class KapschPerso:
         if current == new:
             raise PersoError(f'the current and the new key are the same (KVC {kvc(new)}): nothing done')
         async with self._transaction(obe):
-            journal = self._journal(obe, after_wait)
+            journal = Journal.of(obe.obu_id, self.folder, after_wait)
             await self._write_all(journal, data or {}, current, new)
             for eid in elements:
                 await self._change_one(journal, eid, current, new, name)
@@ -142,7 +112,7 @@ class KapschPerso:
         result = Diagnosis(not_tried=list(elements))
         order, refused = list(keys), False
         async with self._transaction(obe):
-            journal = self._journal(obe, after_wait)
+            journal = Journal.of(obe.obu_id, self.folder, after_wait)
             for eid in elements:
                 await self._check_absent(eid)
             for eid in elements:
@@ -222,26 +192,16 @@ class KapschPerso:
 
     async def _send_signed(self, journal: Journal, eid: int, attributes: dict, key: bytes, ends_refusals=False,
                            secret=False) -> int:
-        """One SET signed with this USET key; its Return Status. Never sends one more after MAX_REFUSALS in a row,
+        """One SET signed with this USET key; its Return Status. Never sends one more when the OBE must rest,
         unless this key is known to be good (ends_refusals)."""
-        if journal.refusals >= MAX_REFUSALS and not ends_refusals:
+        if journal.must_rest and not ends_refusals:
             raise PersoError(f'the OBE refused {journal.refusals} commands in a row, a third one would block it: wait, '
                              'make sure of its key, then run this with --after-wait')
         nonce = int.from_bytes(await self.app.get_nonce(eid), 'big')
         credentials = perso_security_operations.compute_kapsch_uset_access_credentials_from_a_provided_uset(nonce, key)
         status = await self.app.send_set_request(eid, credentials, attributes, secret=secret)
-        refused = status == ACCESS_DENIED
-        if refused or journal.refusals:
-            journal.refusals = journal.refusals + 1 if refused else 0
-            journal.save()
+        journal.record(refused=status == ACCESS_DENIED)
         return status
-
-    def _journal(self, obe: Obe, after_wait: bool) -> Journal:
-        journal = Journal.of(obe, self.folder)
-        if after_wait:
-            journal.refusals = 0
-            journal.save()
-        return journal
 
     @asynccontextmanager
     async def _transaction(self, expected: Obe | None = None, wait_seconds: float = 0):
@@ -260,16 +220,11 @@ class KapschPerso:
             _, _, key_ref, _ = vst_decode_eid_efc_cm_rnd_obe_and_ac_cr_from_any_cardme_app_in_vst(vst)
         except NoCardmeAppPresentInVst:
             raise PersoError('no element of this OBE gives its AC_CR-KeyRef in the VST, so its keys are unknown') from None
+        obu_id = await read_obu_id(self.app, vst)
+        if obu_id is None:
+            raise PersoError('no element of this OBE gives its OBU id (attribute 24)')
         config = vst['obeConfiguration']
-        return Obe(await self._read_obu_id(vst), config['manufacturerID'], config['equipmentClass'], key_ref)
-
-    async def _read_obu_id(self, vst: dict) -> str:
-        for eid in (application['eid'] for application in vst['applications'] if application.get('eid')):
-            await self.app.send_get_request(eid, attrIdList=[OBU_ID_ATTRIBUTE])
-            for attribute in self.app.answer_to('get-response').get('attributelist', []):
-                if attribute['attributeId'] == OBU_ID_ATTRIBUTE:
-                    return attribute['attributeValue'][1].hex().upper()
-        raise PersoError('no element of this OBE gives its OBU id (attribute 24)')
+        return Obe(obu_id, config['manufacturerID'], config['equipmentClass'], key_ref)
 
     def _decoded(self, value_hex: str) -> tuple:
         return self.app.efc_serializer.decode_attribute(bytes.fromhex(value_hex))

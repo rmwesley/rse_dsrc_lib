@@ -1,10 +1,11 @@
 """Find which toll charging master keyset each element of the OBE in front of the beacon really uses.
 
-    python -m rse_dsrc_lib.tools.find_obe_keysets TGBV [--keyset NAME]
+    python -m rse_dsrc_lib.tools.find_obe_keysets TGBV [--keyset NAME] [--after-wait]
 
 Each element signs once, then every known keyset is tried on this PC, so a wrong keyset costs nothing on the OBE. Only
-an element that wants access credentials costs a try: one, with its configured keyset, or --keyset. This stops after two
-refusals in a row. Writes nothing to the OBE, changes no mapping, prints no key and no PAN.
+an element that wants access credentials costs a try: one, with its configured keyset, or --keyset. Three
+refusals in a row block an OBE: this stops after two, counted together with diagnose_obe and personalise_obe.
+Writes nothing to the OBE, changes no mapping, prints no key and no PAN.
 Its USET keys (who can write to it) are another question: tools/diagnose_obe.py.
 To save a keyset: tools/set_obe_keyset.py
 """
@@ -50,6 +51,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('beacon', help="the beacon's settings name: TGBV, OPS1955")
     parser.add_argument('--keyset', help='for the access credentials, in place of the configured one')
+    parser.add_argument('--after-wait', action='store_true', help='after two refusals: the OBE has rested, go on')
     parser.add_argument('--secrets', type=Path, default=config.SECRETS_DIR)
     args = parser.parse_args()
     try:
@@ -63,17 +65,20 @@ def main() -> None:
             return args.keyset or next((name for name in configured if name in keysets), None)
 
         app = build_and_init_rse_app(args.beacon)
-        elements = asyncio.run(read_keysets(app, keysets, access_keyset, WAIT_SECONDS))
+        reading = asyncio.run(read_keysets(app, keysets, access_keyset, WAIT_SECONDS, args.after_wait))
     except BstTimeout:
         raise SystemExit(f'no OBE answered in {WAIT_SECONDS} s') from None
     except ObuResponseTimeout:
         raise SystemExit('the OBE stopped answering: put it back in the beam and run this again') from None
     except secret_files.SecretFileMissing as error:
         raise SystemExit(f'stopped: {error}') from None
-    for eid, element in elements.items():
+    print(f'OBE {reading.obu_id or "without an OBU id"}')
+    for eid, element in reading.elements.items():
         show(eid, element, keysets_by_toll_domain(mapping, element.contract))
-    if not elements:
+    if not reading.elements:
         print('this OBE sends no EFC-ContextMark')
+    if reading.must_rest:
+        print('It refused two commands in a row: let it rest, then run this with --after-wait')
 
 
 if __name__ == '__main__':

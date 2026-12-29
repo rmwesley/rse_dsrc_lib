@@ -14,7 +14,8 @@ running the same thing again**. Never block the OBE, never leave a key on disk.
 | Part | Place | Why |
 |---|---|---|
 | SET request, GET_NONCE, a request that is never written down | `dsrc_l7/dsrc_l7_rse.py` | any DSRC app may need them |
-| Kapsch rules: USET key, refusals, key change, journal | `dsrc_l7/kapsch_perso.py` | the OBE vendor's behaviour, in one file |
+| Kapsch rules: USET key, key change | `dsrc_l7/kapsch_perso.py` | the OBE vendor's behaviour, in one file |
+| Journal: refusals in a row, state of each element | `dsrc_l7/obe_journal.py` | one count for every tool, `find_obe_keysets` too |
 | Which elements hold a USET key, deriving a key | `obu_dsrc_security` | it already knows the keys and models |
 | Command lines | `tools/personalise_obe.py`, `tools/diagnose_obe.py` (never writes) | thin |
 | Who may do it, history, web page | `rse_remote`, later | policy |

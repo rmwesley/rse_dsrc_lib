@@ -1,5 +1,7 @@
 """Which master keyset each element of an OBE uses: one signature from a simulated OBE, all the keysets on the PC."""
+import asyncio
 import json
+from functools import partial
 
 import pytest
 from kapsch_obe import App, KapschObe
@@ -8,7 +10,8 @@ from obu_dsrc_security.efc_security.efc_key_derivation import compute_auk
 from obu_dsrc_security.efc_security.tis_dsrc_key_plaintext import compute_master_key_kcv
 
 from rse_dsrc_lib.dsrc_l7 import dsrc_l7_rse
-from rse_dsrc_lib.dsrc_l7.keyset_reading import access_credentials
+from rse_dsrc_lib.dsrc_l7.kapsch_perso import KapschPerso, KeyName, PersoError
+from rse_dsrc_lib.dsrc_l7.keyset_reading import access_credentials, read_keysets
 from rse_dsrc_lib.toll_charging_security.keyset_search import Match, Stamp, matching_keys
 from rse_dsrc_lib.toll_charging_security.tc_dsrc_auth import compute_authenticator_with_auk_value
 from rse_dsrc_lib.tools import find_obe_keysets
@@ -46,7 +49,11 @@ class SigningObe(KapschObe):
         self.asked.append(eid)
         if eid in self.protected and request.get('accessCredentials') != access_credentials(
                 self.parameter(eid), KEYSETS[self.protected[eid]]):
+            self.refusals += 1
+            self.blocked = self.refusals >= 3
             return 'ACTION_RESP', {'fill': (0, 1), 'eid': eid, 'ret': 1}
+        if eid in self.protected:
+            self.refusals = 0
         name, norm = self.signs[eid]
         keys = KEYSETS.get(name) or keyset(77)      # 77: in none of our keysets
         key = compute_auk(PAN, EFC_CM, bytes.fromhex(keys['111']['mk_hex_value']), norm)
@@ -58,18 +65,15 @@ class SigningObe(KapschObe):
 
 
 class SigningApp(App):
-    keys = None
-
     async def initialize_transaction(self, mand_applications):
         bst, (kind, vst) = await super().initialize_transaction(mand_applications)
-        self.ccc_serializer = self.efc_serializer
         for application in vst['applications']:
             application['parameter'] = ('octetstring', self.bac_l7_driver.obe.parameter(application['eid']))
         return bst, (kind, vst)
 
 
 @pytest.fixture
-def run(monkeypatch, tmp_path_factory, capsys):
+def run(monkeypatch, tmp_path, tmp_path_factory, capsys):
     """Run the tool on an OBE whose contract has this configured keyset; what it printed."""
     def run(obe, *words, configured=None):
         secrets = tmp_path_factory.mktemp('secrets')     # a new one each time: the files are cached
@@ -78,12 +82,13 @@ def run(monkeypatch, tmp_path_factory, capsys):
             (secrets / name).parent.mkdir(exist_ok=True)
             (secrets / name).write_text(json.dumps(content))
         app = SigningApp(obe)
+        monkeypatch.setattr(find_obe_keysets, 'read_keysets', partial(read_keysets, folder=tmp_path))
         monkeypatch.setattr(find_obe_keysets, 'build_and_init_rse_app', lambda beacon: app)
         monkeypatch.setattr(find_obe_keysets, 'WAIT_SECONDS', 0)
         monkeypatch.setattr('sys.argv', ['find_obe_keysets', 'TGBV', '--secrets', str(secrets), *words])
         find_obe_keysets.main()
         assert not app.bac_l7_driver.open
-        assert {kind for kind, _ in app.bac_l7_driver.sent} <= {'ACTION_REQ'}      # it writes nothing
+        assert {kind for kind, _ in app.bac_l7_driver.sent} <= {'ACTION_REQ', 'GET_REQ'}      # it writes nothing
         printed = capsys.readouterr().out
         secret = [PAN.hex(), *(key['mk_hex_value'] for keys in KEYSETS.values() for key in keys.values())]
         assert not any(value in printed.lower() for value in secret)
@@ -110,7 +115,7 @@ def test_a_protected_element_is_asked_once_with_its_configured_keyset(run):
     obe = SigningObe(signs, protected)
     assert 'refused, status 1, with access credentials of fake_c' in run(obe, configured='fake_c')
     assert obe.asked == [1]
-    assert 'USES fake_b' in run(SigningObe(signs, protected), '--keyset', 'fake_a', configured='fake_c')
+    assert 'USES fake_b' in run(obe, '--keyset', 'fake_a', configured='fake_c')
 
 
 def test_a_protected_element_without_a_keyset_is_not_asked(run):
@@ -121,8 +126,29 @@ def test_a_protected_element_without_a_keyset_is_not_asked(run):
 def test_it_stops_after_two_refusals_in_a_row(run):
     elements = (1, 2, 3)
     obe = SigningObe(dict.fromkeys(elements, ('fake_b', 'EN15509')), dict.fromkeys(elements, 'fake_a'))
-    assert 'not asked, after two refusals' in run(obe, configured='fake_c')
+    printed = run(obe, configured='fake_c')
+    assert 'not asked: two refusals' in printed and 'let it rest' in printed and obe.asked == [1, 2]
+    run(obe, configured='fake_a')                                   # nor in the next run, with the right keyset
     assert obe.asked == [1, 2]
+    obe.refusals = 0                                                # it rested
+    assert run(obe, '--after-wait', configured='fake_a').count('USES fake_b') == 3
+
+
+def test_a_signature_without_credentials_does_not_end_the_row(run):
+    obe = SigningObe(dict.fromkeys((1, 2, 3, 4), ('fake_b', 'EN15509')), dict.fromkeys((1, 3, 4), 'fake_a'))
+    run(obe, configured='fake_c')
+    assert obe.asked == [1, 2, 3] and not obe.blocked
+
+
+def test_the_other_tools_count_the_same_refusals(run, tmp_path):
+    obe = SigningObe(dict.fromkeys((1, 2), ('fake_b', 'EN15509')), dict.fromkeys((1, 2), 'fake_a'))
+    printed = run(obe, configured='fake_c')
+    assert 'OBE 40108000' in printed and obe.refusals == 2
+    perso = KapschPerso(App(obe), tmp_path)
+    with pytest.raises(PersoError, match='--after-wait'):
+        asyncio.run(perso.diagnose(asyncio.run(perso.read()), [1], {KeyName.MANUFACTURER: b'm' * 16,
+                                                                   KeyName.CUSTOMER: b'c' * 16}))
+    assert obe.refusals == 2 and not obe.blocked
 
 
 def test_an_unknown_keyset_name_is_refused_before_the_beacon_opens(run):

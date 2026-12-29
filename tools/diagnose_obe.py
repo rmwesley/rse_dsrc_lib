@@ -3,8 +3,8 @@
     python -m rse_dsrc_lib.tools.diagnose_obe TGBV
 
 For an OBE that was moved during its personalisation. A USET key cannot be read, so each element is asked with the two
-keys. Three refusals in a row block an OBE for a time: this stops after two. An OBE that another tool just failed on may
-have refusals already: let it rest first. EID 1 is left out: it is always VIA-T2, so its key can be of another issuer
+keys. Three refusals in a row block an OBE for a time: this stops after two, counted together with
+find_obe_keysets and personalise_obe. EID 1 is left out: it is always VIA-T2, so its key can be of another issuer
 (RESSA); --elements 1 asks it. Prints no key, only its check value (KVC).
 Facts and design: docs/kapsch_personalisation.md, docs/kapsch_personalisation_design.md
 """
