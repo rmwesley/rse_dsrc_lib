@@ -97,6 +97,8 @@ class App(dsrc_l7_rse.RseDsrcL7App):
         self.frag_header = bytes([0x91])
         self.bac_l7_driver = Beacon(obe)
         self.efc_serializer = self.uper_serializer = build_serializer('AXXES_EFC')
+        self.ccc_serializer = build_serializer('AXXES_CCC')
+        self.keys = None
         self.transaction_uuid = self.transaction_data_filename = self.rnd_rse_val = self.requested_auk_ref = None
         self.last_vst_val = None
 
@@ -105,6 +107,7 @@ class App(dsrc_l7_rse.RseDsrcL7App):
         if obe.blocked or obe.answers_left == 0:
             raise dsrc_l7_rse.BstTimeout('no OBE')
         self.bac_l7_driver.open = True
+        self.uper_serializer = self.ccc_serializer if 20 in mand_applications else self.efc_serializer
         parameter = bytes(6) + b'\x02\x02' + KEY_REF.to_bytes(2, 'big') + b'\x02\x04' + bytes(4) 
         vst = {'applications': [{'aid': 1, 'eid': eid, 'parameter': ('octetstring', parameter)} for eid in obe.memory],
                'obeConfiguration': {'manufacturerID': 3, 'equipmentClass': 0x7404}}

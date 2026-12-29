@@ -97,6 +97,7 @@ def pdu_to_frag_header(pdu:int|None):
     frag_header = bytes([0x81 | (pdu << 3)]) # 0x91, since pdu=0x2
     return frag_header
 
+CCC_NAMES = {'getResponse': 'get-response', 'actionResponse': 'action-response'}     # the CCC ASN.1 has its own
 PAYMENT_MEANS = 32  # attribute, holds the PAN
 GET_STAMPED = 0     # ActionType
 GET_NONCE = 6       # ActionType (EN 15509, TRP-4010 table 5.7)
@@ -715,7 +716,7 @@ class RseDsrcL7App():
 
     def answer_to(self, expected:str) -> dict:
         kind, value = self.last_rs_t_apdu_val
-        if kind != expected:
+        if CCC_NAMES.get(kind, kind) != expected:
             raise RuntimeError(f'the OBE answered {kind}, not {expected}')
         return value
 
