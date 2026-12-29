@@ -92,7 +92,15 @@ among them, with key 111, the one we asked for.
 write to it.
 
 ## Yunex OBU-C3081 (manufacturer 0007h)
-From Wesley, 2026-12-29, and one PL OBE read that day (class 5113h, contract `B28031000A8D` in EID 4):
+From Wesley, 2026-12-29, and two OBEs of class 5113h read that day with `diagnose_obe`. The fuller one:
+
+| EID | AID | Contract | TD | Access credentials | Signs with |
+|---|---|---|---|---|---|
+| 1 | 1 | `850041000202` | VIA-T2 | none asked | a key we do not have (issuer RESSA) |
+| 3 | 20 | `B2803100066F` | DE | `Axxes_CCC` accepted | `Axxes_CCC`, 111, EN15509 |
+| 4 | 1 | `B28031000A8D` | TIS, TIS_VL | none asked | `Axxes_TIS`, 111, TIS_decimal |
+| 7 | 1 | `B28031000A72` | EasyGo | `Axxes_EG` accepted | `Axxes_EG`, 111, EN15509 |
+
 - **No USET key**: those are Kapsch's. Yunex OBEs are managed over the mobile network (GSM), not over DSRC. So
   `personalise_obe` is for Kapsch only, and says so. `diagnose_obe` reads the toll keys and leaves out the USET part.
 - **TIS is open**: EN 15509 level 0. The VST gives the EFC-CM alone, no AC_CR-KeyRef and no RndOBE, so there are no access
