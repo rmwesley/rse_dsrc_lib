@@ -15,7 +15,7 @@ from pathlib import Path
 
 from obu_dsrc_security.dsrc_security.kapsch_http_uset_key_obtention import KapschHttpWsError
 from obu_dsrc_security.dsrc_security.key_check_values import kvc
-from obu_dsrc_security.dsrc_security.perso_security_operations import uset_key_elements
+from obu_dsrc_security.dsrc_security.perso_security_operations import InvalidObuModel, uset_key_elements
 
 from ..dsrc_l7.dsrc_l7_rse import BstTimeout, ObuResponseTimeout, build_and_init_rse_app
 from ..dsrc_l7.kapsch_perso import KapschPerso, KeyName, PersoError, derive_key
@@ -70,7 +70,7 @@ def main() -> None:
     perso = KapschPerso(build_and_init_rse_app(args.beacon))
     try:
         asyncio.run(run(perso, args))
-    except (PersoError, KapschHttpWsError) as error:
+    except (PersoError, InvalidObuModel, KapschHttpWsError) as error:
         raise SystemExit(f'stopped: {error}') from None
     except (BstTimeout, ObuResponseTimeout) as error:
         raise SystemExit(f'the OBE does not answer ({type(error).__name__}). Put it back in front of the beacon and run '

@@ -45,6 +45,18 @@ def test_an_obe_that_leaves_is_said_in_words(simulated, monkeypatch):
         command(monkeypatch, 'change-key', '--model', 'M', '--to', 'customer')
 
 
+@pytest.mark.parametrize('error', [personalise_obe.InvalidObuModel('no Stock USET key is known for the model M'),
+                                   personalise_obe.KapschHttpWsError('no key now: waiting for the card')])
+def test_without_a_key_nothing_is_written(simulated, monkeypatch, error):
+    def no_key(*args):
+        raise error
+    monkeypatch.setattr(personalise_obe, 'derive_key', no_key)
+    before = simulated.keys()
+    with pytest.raises(SystemExit, match=f'stopped: {error}'):
+        command(monkeypatch, 'change-key', '--model', 'M', '--to', 'customer')
+    assert simulated.keys() == before
+
+
 def test_only_the_two_keys_exist(simulated, monkeypatch, capsys):
     with pytest.raises(SystemExit):
         command(monkeypatch, 'change-key', '--model', 'M', '--to', 'transport')

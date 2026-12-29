@@ -29,6 +29,9 @@ The old `dsrc_perso_l7.py`, its service and its web API are gone: all of it call
    is off by default, says so in clear words each time, and refuses any key that is not on the list of TEST keys (by KVC).
 3. **Later, maybe: our own key service**, with a SAM card we issue or an HSM.
 
+**Today (2026-12-29)**: our own service, `dsrc_sam`, on the PC that holds a Kapsch SAM card, with TEST keys for the 20B only.
+`obu_dsrc_security` is its client. Before `diagnose_obe` or `personalise_obe`, start it there: `python -m dsrc_sam.service`.
+
 The code asks for a key without knowing which of these answers. Whatever the source, the new USET key itself leaves it:
 a SET carries it in clear over the radio.
 

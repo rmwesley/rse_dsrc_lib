@@ -30,7 +30,8 @@ Facts: [docs/kapsch_personalisation.md](docs/kapsch_personalisation.md), design:
       apart by EID 16 in the VST.
 - [ ] **USET keys of the TRP-4010-00A (7326h)**: `TRP_4010_00A_PL` has no `uset_mk_info`, so no 00A can be diagnosed. The
   manufacturer key (KVC 09D7F1, 0074D5) is only in older key files; the customer key is not confirmed.
-- [ ] **Try the diagnosis on a healthy OBE, then on the broken ones.** Not known: does a real OBE check the credentials
+- [x] USET keys from the SAM card, through `dsrc_sam`'s service (2026-12-29): 20B only, TEST keys only.
+- [ ] **NEXT: try the diagnosis on a healthy 20B, then on the broken ones.** The keys are there now. Not known: does a real OBE check the credentials
       before it looks for the attribute? If not, the tool says "unproven".
 - [ ] **Try the personalisation on a real test OBE**, in the order of the design's last section. Until then: never on a customer's OBE.
 - [ ] **USET keys from a Kapsch SAM card, one for each operator** (Wesley, 2026-12-23). To find out: the card reader, the
