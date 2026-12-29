@@ -15,6 +15,7 @@ from .dsrc_l7_rse import RseDsrcL7App
 
 OBU_ID_ATTRIBUTE = 24
 ACCESS_DENIED = 1           # Return Status
+ARGUMENT_ERROR = 2          # among others: no such attribute or key, or credentials for an element without protection
 MAX_REFUSALS = 2            # the OBE blocks after three in a row
 UNKNOWN_OBE = 'unknown'     # the OBEs that give no OBU id share one journal: too careful, never too bold
 

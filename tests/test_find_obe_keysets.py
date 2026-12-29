@@ -32,14 +32,15 @@ KEYSETS = {'fake_a': keyset(1), 'fake_b': keyset(2), 'fake_c': keyset(3)}
 
 
 class SigningObe(KapschObe):
-    """`signs`: {eid: (keyset, norm)}, `protected`: {eid: keyset} for those that want access credentials."""
+    """`signs`: {eid: (keyset, norm)}, `protected`: {eid: keyset} for those that want access credentials,
+    `key_ref_only`: those that give an AC_CR-KeyRef and want none (TRP-4010-00A VLPL)."""
 
-    def __init__(self, signs, protected=None):
+    def __init__(self, signs, protected=None, key_ref_only=()):
         super().__init__(dict.fromkeys(signs, bytes(range(16))))
-        self.signs, self.protected, self.asked = signs, protected or {}, []
+        self.signs, self.protected, self.key_ref_only, self.asked = signs, protected or {}, key_ref_only, []
 
     def parameter(self, eid):
-        cardme = b'\x02\x02\x00\x07\x02\x04\x00\x00\x00\x09' if eid in self.protected else b''
+        cardme = b'\x02\x02\x00\x07\x02\x04\x00\x00\x00\x09' if eid in (*self.protected, *self.key_ref_only) else b''
         return bytes.fromhex(EFC_CM) + cardme
 
     def answer(self, kind, request):
@@ -47,6 +48,8 @@ class SigningObe(KapschObe):
             return super().answer(kind, request)
         eid, stamped = request['eid'], request['actionParameter'][1]
         self.asked.append(eid)
+        if eid not in self.protected and 'accessCredentials' in request:
+            return 'ACTION_RESP', {'fill': (0, 1), 'eid': eid, 'ret': 2}
         if eid in self.protected and request.get('accessCredentials') != access_credentials(
                 self.parameter(eid), KEYSETS[self.protected[eid]]):
             self.refusals += 1
@@ -118,9 +121,17 @@ def test_a_protected_element_is_asked_once_with_its_configured_keyset(run):
     assert 'USES fake_b' in run(obe, '--keyset', 'fake_a', configured='fake_c')
 
 
-def test_a_protected_element_without_a_keyset_is_not_asked(run):
+def test_an_element_without_protection_is_asked_again_without_credentials(run):
+    obe = SigningObe({1: ('fake_b', 'EN15509')}, key_ref_only=[1])
+    printed = run(obe, configured='fake_a')
+    assert 'USES fake_b' in printed and 'accepted' not in printed
+    assert obe.asked == [1, 1] and obe.refusals == 0
+
+
+def test_without_a_known_keyset_it_is_asked_once_without_credentials(run):
+    assert 'USES fake_b' in run(SigningObe({1: ('fake_b', 'EN15509')}, key_ref_only=[1]))
     obe = SigningObe({1: ('fake_b', 'EN15509')}, {1: 'fake_a'})
-    assert 'no keyset is known for it' in run(obe) and obe.asked == []
+    assert 'refused, status 1, with no credentials' in run(obe) and obe.asked == [1]
 
 
 def test_it_stops_after_two_refusals_in_a_row(run):

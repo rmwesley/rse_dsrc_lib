@@ -17,13 +17,12 @@ from obu_dsrc_security.dsrc_security.key_check_values import kvc
 
 from ..globals import PERSO_DIR
 from .dsrc_l7_rse import RseDsrcL7App
-from .obe_journal import ACCESS_DENIED, Journal, read_obu_id
+from .obe_journal import ACCESS_DENIED, ARGUMENT_ERROR, Journal, read_obu_id
 
 logger = logging.getLogger(__name__)
 
 USET_ATTRIBUTE = 124
 ABSENT_ATTRIBUTE = 86       # in no Kapsch memory map: a SET of it can write nothing
-ARGUMENT_ERROR = 2          # among others: the attribute does not exist
 MAND_APPLICATIONS = [1, 29]     # 29: the Key Element (EID 16) of a TIS-VL OBE
 
 

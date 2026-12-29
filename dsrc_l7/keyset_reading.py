@@ -1,7 +1,8 @@
 """Ask each element of an OBE for one signature, and find which known master keyset it uses. Writes nothing to the OBE.
 
-Most of the work needs no OBE (toll_charging_security/keyset_search.py). Only an element that gives an AC_CR-KeyRef in
-the VST costs a try: it wants access credentials first, so they are computed with one keyset, once.
+Most of the work needs no OBE (toll_charging_security/keyset_search.py). An element that gives an AC_CR-KeyRef in the VST
+may want access credentials, so they are computed with one keyset, once. It may also have no protection (TRP-4010-00A
+VLPL): then it answers "argument error" to them, which is no refusal, and is asked again without.
 """
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -17,17 +18,16 @@ from ..toll_charging_security.keyset_search import Match, Stamp, matching_keys
 from ..toll_charging_security.tc_dsrc_auth import compute_access_credentials_with_access_key
 from ..toll_charging_security.tc_dsrc_contracts import contracts_in_vst
 from .dsrc_l7_rse import RseDsrcL7App, signed_attributes
-from .obe_journal import ACCESS_DENIED, Journal, read_obu_id
+from .obe_journal import ACCESS_DENIED, ARGUMENT_ERROR, Journal, read_obu_id
 
 APPLICATIONS = [1, 20]      # EFC, CCC. Not 29 (UNI): its signature is made another way
 MAC_KEY_REF = '120'
-PROTECTED_PARAMETER = 16    # length: EFC-CM, AC_CR-KeyRef, RndOBE
+KEY_REF_PARAMETER = 16      # length: EFC-CM, AC_CR-KeyRef, RndOBE
 
 
 class Answer(Enum):
     SIGNED = 'signed'
     REFUSED = 'refused'
-    NO_KEYSET = 'wants access credentials, and no keyset is known for it'
     NOT_ASKED = 'not asked: two refusals in a row, a third could block the OBE'
 
 
@@ -61,15 +61,14 @@ async def read_keysets(app: RseDsrcL7App, keysets: dict[str, dict], access_keyse
         journal = Journal.of(obu_id, folder, after_wait)
         elements = {}
         for eid, contract in contracts_in_vst(vst).items():
-            protected = len(parameters[eid]) == PROTECTED_PARAMETER
-            name = access_keyset(contract) if protected else None
+            name = access_keyset(contract) if len(parameters[eid]) == KEY_REF_PARAMETER else None
             if journal.must_rest:
                 elements[eid] = Element(contract, Answer.NOT_ASKED)
-            elif protected and name is None:
-                elements[eid] = Element(contract, Answer.NO_KEYSET)
             else:
                 credentials = access_credentials(parameters[eid], keysets[name]) if name else None
                 elements[eid] = await _ask(app, eid, contract, credentials, name, keysets)
+                if name and elements[eid].status == ARGUMENT_ERROR:
+                    elements[eid] = await _ask(app, eid, contract, None, None, keysets)
                 _record(journal, elements[eid])
         return Reading(obu_id, elements, journal.must_rest)
     finally:

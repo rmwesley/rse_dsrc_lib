@@ -3,7 +3,7 @@
     python -m rse_dsrc_lib.tools.find_obe_keysets TGBV [--keyset NAME] [--after-wait]
 
 Each element signs once, then every known keyset is tried on this PC, so a wrong keyset costs nothing on the OBE. Only
-an element that wants access credentials costs a try: one, with its configured keyset, or --keyset. Three
+an element that may want access credentials costs a try: one, with its configured keyset, or --keyset. Three
 refusals in a row block an OBE: this stops after two, counted together with diagnose_obe and personalise_obe.
 Writes nothing to the OBE, changes no mapping, prints no key and no PAN.
 Its USET keys (who can write to it) are another question: tools/diagnose_obe.py.

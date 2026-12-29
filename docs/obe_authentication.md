@@ -78,8 +78,10 @@ Norm and key refs that reproduce the authenticator. The request always asks for 
 2. The PC tries every master key we know (refs 111 to 118, both norms) on that signature. A wrong keyset costs nothing
    on the OBE (`toll_charging_security/keyset_search.py`, pure).
 
-An element that gives an AC_CR-KeyRef in the VST wants access credentials first, and those are a real try: one, with
-its configured keyset or `--keyset`. The tool stops after two refusals in a row, counted
+An element that gives an AC_CR-KeyRef in the VST may want access credentials first, and those are a real try: one, with
+its configured keyset or `--keyset`. It may also have no protection: EID 1 of the TRP-4010-00A VLPL (7326h) gives a
+KeyRef and a RndOBE, but refuses credentials with status 2, "argument error" (seen on a real OBE, 2026-12-29). Then the
+tool asks again without them. The tool stops after two refusals in a row, counted
 together with the USET tools (`dsrc_l7/obe_journal.py`). Only accepted credentials end the row. AID 29 (UNI) is not asked: its
 signature is made another way.
 
