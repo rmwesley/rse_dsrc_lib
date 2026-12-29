@@ -72,6 +72,18 @@ Norm and key refs that reproduce the authenticator. The request always asks for 
 - In the EasyGo and IT_CEN key sets, the key that the OBE uses as 111 is stored under 114 and 118. `check` whether
   this contract belongs in those TDs at all.
 
+## Which keyset does an element really use?
+`tools/find_obe_keysets.py`, for an OBE whose contract is unknown or whose configured keyset is in doubt.
+1. Each element with an EFC-CM signs its PaymentMeans once, with key ref 111.
+2. The PC tries every master key we know (refs 111 to 118, both norms) on that signature. A wrong keyset costs nothing
+   on the OBE (`toll_charging_security/keyset_search.py`, pure).
+
+An element that gives an AC_CR-KeyRef in the VST wants access credentials first, and those are a real try: one, with
+its configured keyset or `--keyset`. The tool stops after two refusals in a row. AID 29 (UNI) is not asked: its
+signature is made another way.
+
+The tool answers "which toll keyset?". `tools/diagnose_obe.py` answers "which USET key?", so who can write to the OBE.
+
 ## To do
 1. Confirm the roles of 111 and 115 with AXXES. If they are the pair, send a second GET_STAMPED with 115 for the
    claim (CCC Status phase) and store that MAC; only a TSP key can check it.

@@ -23,6 +23,7 @@ Facts: [docs/kapsch_personalisation.md](docs/kapsch_personalisation.md), design:
       OBE.
 - [ ] **`personalise_obe change-key` asks EID 1 too**, which is VIA-T2 and can have a key of another issuer: it would be refused
   and stop the run before the other elements. Decide with Wesley: leave EID 1 out, as `diagnose_obe` does?
+- [ ] **Run `find_obe_keysets` on real OBEs**: it has run on a simulated one only.
 - [ ] **USET keys of the TRP-4010-00A (7326h)**: `TRP_4010_00A_PL` has no `uset_mk_info`, so no 00A can be diagnosed. The
   manufacturer key (KVC 09D7F1, 0074D5) is only in older key files; the customer key is not confirmed.
 - [ ] **Try the diagnosis on a healthy OBE, then on the broken ones.** Not known: does a real OBE check the credentials
