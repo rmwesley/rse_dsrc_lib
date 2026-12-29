@@ -97,6 +97,8 @@ def pdu_to_frag_header(pdu:int|None):
     frag_header = bytes([0x81 | (pdu << 3)]) # 0x91, since pdu=0x2
     return frag_header
 
+PAYMENT_MEANS = 32  # attribute, holds the PAN
+GET_STAMPED = 0     # ActionType
 GET_NONCE = 6       # ActionType (EN 15509, TRP-4010 table 5.7)
 
 RSE_DRIVERS = {'TGBV': tgbv_bac_l7.TgbvBacL7, 'OPS1955': ops1955_bac_l7.Ops1955BacL7}
@@ -155,7 +157,14 @@ def compute_rnd_rse_from_session_time():
     return rnd_rse_bytes_val
 
 
-def verify_obe_auth(last_vst_val, get_st_act_rs_val, rnd_rse_val, attr_container:CHOICE, keys:KeyStore, auk_ref:int) -> bool|None:
+def signed_attributes(attribute_list:list) -> bytes:
+    """The bytes the OBE signs in a GET_STAMPED.response: its attribute list in UPER."""
+    container = efc_asn_compilation.EfcDsrcGeneric.EfcContainer
+    container.set_val(('attrList', attribute_list))
+    return container.to_uper()[1:]      # without the tag of the container
+
+
+def verify_obe_auth(last_vst_val, get_st_act_rs_val, rnd_rse_val, keys:KeyStore, auk_ref:int) -> bool|None:
     """True: authentic, False: invalid, None: nothing to check in this response."""
     if 'responseParameter' not in get_st_act_rs_val:
         # Not a GET_STAMPED.response!!
@@ -173,13 +182,7 @@ def verify_obe_auth(last_vst_val, get_st_act_rs_val, rnd_rse_val, attr_container
     attributeList = get_stamped_rs['attributeList']
     rse_dsrc_l7_logger.debug(f'[OBE AUTH] attributeList value: {attributeList}')
 
-    container_with_attribute_list = ('attrList', get_stamped_rs['attributeList'])
-
-    rse_dsrc_l7_logger.debug(f"[OBE AUTH] EFC Container of Type/CHOICE 'attrList' value: {container_with_attribute_list}")
-    attr_container.set_val(container_with_attribute_list)
-    rse_dsrc_l7_logger.debug(f"[OBE AUTH] EFC Container of Type/CHOICE 'attrList' in ASN: {attr_container.to_asn1()}")
-
-    attribute_list_bytes:bytes = attr_container.to_uper()[1:]
+    attribute_list_bytes = signed_attributes(attributeList)
 
     provided_authenticator = get_stamped_rs['authenticator']
     rse_dsrc_l7_logger.debug(f"[OBE AUTH] Authenticator provided by OBE (UPER hex): {provided_authenticator.hex().upper()}")
@@ -491,8 +494,9 @@ class RseDsrcL7App():
             await self.close_if_open()
 
     async def send_req_t_apdu_and_obtain_resp_t_apdu(self, context:str, t_apdu_val, close_transaction=False,
-                                                      secret=False) -> dict:
-        """secret=True: the request holds a key, so its attribute values go to no log and no transaction file."""
+                                                      secret=False, check_stamp=True) -> dict:
+        """secret=True: the request holds a key, so its attribute values go to no log and no transaction file.
+        check_stamp=False: do not check the signature of the answer with the configured keyset."""
         if close_transaction:
             rse_dsrc_l7_logger.debug(f"Closing Transaction!! Info: BAC L2 command for closing a transaction is 0x06.")
 
@@ -555,7 +559,7 @@ class RseDsrcL7App():
 
         valid_stamp = None
         try:
-            valid_stamp = self.verify_obe()
+            valid_stamp = self.verify_obe() if check_stamp else None
             if valid_stamp is not None:
                 self.obe_authentic = valid_stamp
         finally:
@@ -569,11 +573,10 @@ class RseDsrcL7App():
             raise ValueError("Execute decode_t_apdu_response_uper() first, so that self.last_rs_t_apdu_val is defined!")
     
         get_st_act_rs_val = self.last_rs_t_apdu_val[1]
-        attr_list_efc_container = efc_asn_compilation.EfcDsrcGeneric.EfcContainer
 
-        if not self.last_vst_val or not get_st_act_rs_val or not self.rnd_rse_val or not attr_list_efc_container:
+        if not self.last_vst_val or not get_st_act_rs_val or not self.rnd_rse_val:
             return None
-        return verify_obe_auth(self.last_vst_val, get_st_act_rs_val, self.rnd_rse_val, attr_list_efc_container, self.keys, self.requested_auk_ref)
+        return verify_obe_auth(self.last_vst_val, get_st_act_rs_val, self.rnd_rse_val, self.keys, self.requested_auk_ref)
 
     async def check_and_update_beacon_state(self):
         if self.beacon_name is None:
@@ -697,6 +700,18 @@ class RseDsrcL7App():
         action = {'mode': True, 'eid': eid, 'actionType': GET_NONCE}
         await self.send_req_t_apdu_and_obtain_resp_t_apdu("ACTION_REQ", action)
         return self.answer_to('action-response')['responseParameter'][1]
+
+    async def get_stamped(self, eid:int, credentials:bytes|None=None, attributes=(PAYMENT_MEANS,), auk_ref=111) -> dict:
+        """The OBE's answer to a GET_STAMPED, for a caller that checks the signature itself (rnd_rse_val: the nonce).
+        Without 'responseParameter' the OBE refused, see 'ret'."""
+        self.update_rnd_rse()
+        self.requested_auk_ref = auk_ref
+        request = {'attributeIdList': list(attributes), 'nonce': self.rnd_rse_val, 'keyRef': auk_ref}
+        action = {'mode': True, 'eid': eid, 'actionType': GET_STAMPED, 'actionParameter': ('gstrq', request)}
+        if credentials is not None:
+            action['accessCredentials'] = credentials
+        await self.send_req_t_apdu_and_obtain_resp_t_apdu("ACTION_REQ", action, check_stamp=False)
+        return self.answer_to('action-response')
 
     def answer_to(self, expected:str) -> dict:
         kind, value = self.last_rs_t_apdu_val
