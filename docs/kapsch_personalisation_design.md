@@ -53,7 +53,8 @@ value that is there. So the same two steps change a fresh OBE, repair a half-cha
 Contract data is written first, with the current key; the keys come last, all together, to keep the risky time short.
 
 ## Diagnosis: which key each element has
-`tools/diagnose_obe.py`, for an OBE that was moved during its personalisation. **It writes nothing.** A USET key cannot be
+`tools/diagnose_obe.py`, second part (the first reads the toll keys, for any maker), for an OBE that was moved during its
+personalisation. **It writes nothing.** A USET key cannot be
 read, and only a SET uses it. So the tool signs a SET of an attribute the OBE does not have (86, in no memory map; a GET
 checks it first):
 

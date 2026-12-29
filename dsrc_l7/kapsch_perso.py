@@ -100,7 +100,7 @@ class KapschPerso:
             for eid in elements:
                 await self._change_one(journal, eid, current, new, name)
 
-    async def diagnose(self, obe: Obe, elements: list[int], keys: dict[KeyName, bytes], after_wait=False) -> Diagnosis:
+    async def diagnose(self, obe: Obe, elements: list[int], keys: dict[KeyName, bytes]) -> Diagnosis:
         """Find which of these USET keys each element has. Writes nothing to the OBE.
 
         A USET key cannot be read, and only a SET uses it. So this signs a SET of an attribute the element does not
@@ -112,7 +112,7 @@ class KapschPerso:
         result = Diagnosis(not_tried=list(elements))
         order, refused = list(keys), False
         async with self._transaction(obe):
-            journal = Journal.of(obe.obu_id, self.folder, after_wait)
+            journal = Journal.of(obe.obu_id, self.folder)
             for eid in elements:
                 await self._check_absent(eid)
             for eid in elements:

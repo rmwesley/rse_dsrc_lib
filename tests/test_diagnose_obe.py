@@ -1,13 +1,16 @@
-"""Which USET key each element has, found without writing to a simulated Kapsch OBE and without blocking it."""
+"""Which keys an OBE has, found without writing to a simulated one and without blocking it. The search of the toll keys
+itself is tested in test_find_obe_keysets.py."""
 import copy
 import itertools
+from functools import partial
 
 import pytest
 from kapsch_obe import CUSTOMER_KEY, MANUFACTURER_KEY, OTHER_KEY, App, KapschObe
 
 from rse_dsrc_lib.dsrc_l7 import dsrc_l7_rse, kapsch_perso
 from rse_dsrc_lib.dsrc_l7.kapsch_perso import KeyName
-from rse_dsrc_lib.tools import diagnose_obe
+from rse_dsrc_lib.dsrc_l7.keyset_reading import read_keysets
+from rse_dsrc_lib.tools import diagnose_obe, find_obe_keysets
 
 KEYS = {KeyName.MANUFACTURER: MANUFACTURER_KEY, KeyName.CUSTOMER: CUSTOMER_KEY}
 NAMES = {MANUFACTURER_KEY: 'manufacturer', CUSTOMER_KEY: 'customer', OTHER_KEY: 'neither'}
@@ -21,6 +24,9 @@ def run(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(diagnose_obe, 'uset_key_elements', lambda model: [1, 2, 3])
     monkeypatch.setattr(diagnose_obe, 'VIA_T2_EID', None)      # these tests count the elements from 1
     monkeypatch.setattr(diagnose_obe, 'obu_model_of', lambda equipment_ref: f'MODEL_OF_{equipment_ref}')
+    monkeypatch.setattr(diagnose_obe, 'load_keys', lambda args: ({}, {}))      # no toll keyset known
+    monkeypatch.setattr(find_obe_keysets, 'read_keysets', partial(read_keysets, folder=tmp_path))
+    monkeypatch.setattr(find_obe_keysets, 'WAIT_SECONDS', 0)
     monkeypatch.setattr(diagnose_obe, 'KapschPerso', lambda app: kapsch_perso.KapschPerso(app, tmp_path))
     monkeypatch.setattr(dsrc_l7_rse.disk_transaction_persistence, 'add_t_apdu_data_to_transaction_data',
                         lambda *args: None)
@@ -89,6 +95,15 @@ def test_an_obe_that_has_the_attribute_is_not_asked(run):
     with pytest.raises(SystemExit, match='element 2 may have an attribute 86'):
         run(simulated)
     assert simulated.nonce == 0     # no SET was even prepared
+
+
+def test_another_maker_gets_its_toll_keys_and_no_uset(run):
+    simulated = obe(M)
+    simulated.manufacturer_id, simulated.equipment_class = 0x0007, 0x5113      # Yunex
+    printed = run(simulated)
+    assert 'EID 1, EFC-CM 000000000000' in printed
+    assert 'none: only Kapsch OBEs have them, and this one is of manufacturer 0007h' in printed
+    assert simulated.nonce == 0
 
 
 def test_an_obe_that_leaves_is_said_in_words(run):

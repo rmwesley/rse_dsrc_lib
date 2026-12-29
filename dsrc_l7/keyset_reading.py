@@ -43,6 +43,7 @@ class Element:
 @dataclass(frozen=True)
 class Reading:
     obu_id: str | None
+    manufacturer_id: int
     elements: dict[int, Element]            # by EID, those with an EFC-CM
     must_rest: bool                         # two refusals in a row, in this run or before
 
@@ -70,7 +71,7 @@ async def read_keysets(app: RseDsrcL7App, keysets: dict[str, dict], access_keyse
                 if name and elements[eid].status == ARGUMENT_ERROR:
                     elements[eid] = await _ask(app, eid, contract, None, None, keysets)
                 _record(journal, elements[eid])
-        return Reading(obu_id, elements, journal.must_rest)
+        return Reading(obu_id, vst['obeConfiguration']['manufacturerID'], elements, journal.must_rest)
     finally:
         await app.close_if_open()
 

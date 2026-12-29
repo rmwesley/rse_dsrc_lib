@@ -85,14 +85,18 @@ tool asks again without them. The tool stops after two refusals in a row, counte
 together with the USET tools (`dsrc_l7/obe_journal.py`). Only accepted credentials end the row. AID 29 (UNI) is not asked: its
 signature is made another way.
 
-The tool answers "which toll keyset?". `tools/diagnose_obe.py` answers "which USET key?", so who can write to the OBE.
+Several keysets can hold the same key, so several names can match one signature: what counts is that the configured one is
+among them, with key 111, the one we asked for.
+
+`tools/diagnose_obe.py` starts with this same search, for any maker, then answers "which USET key?" for a Kapsch OBE: who can
+write to it.
 
 ## Yunex OBU-C3081 (manufacturer 0007h)
 From Wesley, 2026-12-29, and one PL OBE read that day (class 5113h, contract `B28031000A8D` in EID 4):
-- **No USET key**: those are Kapsch's. Yunex OBEs are managed over the mobile network (GSM), not over DSRC. So `diagnose_obe` and
-  `personalise_obe` are for Kapsch only, and say so.
+- **No USET key**: those are Kapsch's. Yunex OBEs are managed over the mobile network (GSM), not over DSRC. So
+  `personalise_obe` is for Kapsch only, and says so. `diagnose_obe` reads the toll keys and leaves out the USET part.
 - **TIS is open**: EN 15509 level 0. The VST gives the EFC-CM alone, no AC_CR-KeyRef and no RndOBE, so there are no access
-  credentials to refuse. The OBE still signs, so `find_obe_keysets` works on it.
+  credentials to refuse. The OBE still signs: that one uses `Axxes_TIS`, as configured (key 111, norm TIS_decimal).
 - **Blocking after refusals** is Kapsch's hacking protection (803952C). We know of none on Yunex. Not tested on its contracts
   that do want access credentials, so `find_obe_keysets` keeps its limit of two refusals for every maker.
 
