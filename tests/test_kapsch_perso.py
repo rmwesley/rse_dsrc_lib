@@ -38,6 +38,14 @@ def test_it_says_which_obe_is_there(tmp_path):
     assert (obe.obu_id, obe.equipment_ref, obe.key_ref) == ('40108000', '00037404', KEY_REF)
 
 
+def test_an_obe_of_another_maker_is_named_and_left_alone(tmp_path):
+    simulated = KapschObe()
+    simulated.manufacturer_id, simulated.equipment_class = 0x0007, 0x5113      # Yunex
+    with pytest.raises(PersoError, match='not a Kapsch OBE: manufacturer 0007h, class 5113h'):
+        read(simulated, tmp_path)
+    assert simulated.nonce == 0
+
+
 def test_the_key_changes_in_every_element_and_back(tmp_path):
     simulated = KapschObe()
     change(simulated, tmp_path)

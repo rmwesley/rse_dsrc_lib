@@ -21,6 +21,7 @@ class KapschObe:
                        for eid, key in (keys or {1: MANUFACTURER_KEY, 2: MANUFACTURER_KEY, 3: MANUFACTURER_KEY}).items()}
         self.checks_credentials_first = True
         self.nonce = 0
+        self.manufacturer_id, self.equipment_class = 0x0003, 0x7404
         self.refusals = 0           # in a row
         self.blocked = False
         self.answers_left = None    # then it leaves the beam; None: it stays
@@ -110,6 +111,6 @@ class App(dsrc_l7_rse.RseDsrcL7App):
         self.uper_serializer = self.ccc_serializer if 20 in mand_applications else self.efc_serializer
         parameter = bytes(6) + b'\x02\x02' + KEY_REF.to_bytes(2, 'big') + b'\x02\x04' + bytes(4) 
         vst = {'applications': [{'aid': 1, 'eid': eid, 'parameter': ('octetstring', parameter)} for eid in obe.memory],
-               'obeConfiguration': {'manufacturerID': 3, 'equipmentClass': 0x7404}}
+               'obeConfiguration': {'manufacturerID': obe.manufacturer_id, 'equipmentClass': obe.equipment_class}}
         self.last_vst_val = vst
         return {}, ('initialisation-response', vst)

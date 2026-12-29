@@ -22,6 +22,7 @@ from .obe_journal import ACCESS_DENIED, ARGUMENT_ERROR, Journal, read_obu_id
 logger = logging.getLogger(__name__)
 
 USET_ATTRIBUTE = 124
+KAPSCH = 0x0003             # Manufacturer Id
 ABSENT_ATTRIBUTE = 86       # in no Kapsch memory map: a SET of it can write nothing
 MAND_APPLICATIONS = [1, 29]     # 29: the Key Element (EID 16) of a TIS-VL OBE
 
@@ -215,6 +216,10 @@ class KapschPerso:
             await self.app.close_if_open()
 
     async def _identify(self, vst: dict) -> Obe:
+        config = vst['obeConfiguration']
+        if config['manufacturerID'] != KAPSCH:
+            raise PersoError(f"not a Kapsch OBE: manufacturer {config['manufacturerID']:04X}h, class "
+                             f"{config['equipmentClass']:04X}h. Only Kapsch OBEs have these USET keys")
         try:
             _, _, key_ref, _ = vst_decode_eid_efc_cm_rnd_obe_and_ac_cr_from_any_cardme_app_in_vst(vst)
         except NoCardmeAppPresentInVst:
@@ -222,7 +227,6 @@ class KapschPerso:
         obu_id = await read_obu_id(self.app, vst)
         if obu_id is None:
             raise PersoError('no element of this OBE gives its OBU id (attribute 24)')
-        config = vst['obeConfiguration']
         return Obe(obu_id, config['manufacturerID'], config['equipmentClass'], key_ref)
 
     def _decoded(self, value_hex: str) -> tuple:
