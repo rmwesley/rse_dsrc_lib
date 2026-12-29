@@ -119,6 +119,7 @@ def is_reply_to(frame: ByteString, command_code: int) -> bool:
 # DEST_MAX_REQUEST_MAX_UNIT_INTERVALS, e.g. to 20000) in default_settings/rse_drivers/<beacon>.json
 class BacHost():
     hide_sent = False       # True while a message with a key goes out: nothing of it is logged
+    MAX_ENQ_RETRIES = MAX_TRANSFER_REQ_RETRIES
 
     def __init__(self, beacon_name:str, *args, **kwargs):
         """Initialize serial communication (inherited from SerialBase).
@@ -139,14 +140,17 @@ class BacHost():
         bac_serial_wrapper_logger.info(f"Initializing serial communication (BAC L1) with beacon (from config data)...!!")
         serial_config = self._serial_config()
         bac_serial_wrapper_logger.info(f'Serial config: {serial_config}')
-        self.serial = serial.Serial(*args, **serial_config, **kwargs)
-
-        T1:float = self.bac_l2_config["SOURCE_MAX_RESPONSE_MAX_UNIT_INTERVALS"] / self.serial.baudrate
-        self.TRANSFER_REQUEST_TIMEOUT = T1
-        self.sender = BacMsgTransfer(self.bac_l2_config, serial_instance=self.serial)
-        self.receiver = BacMsgReceiver(self.bac_l2_config, serial_instance=self.serial)
+        self._use_line(serial.Serial(*args, **serial_config, **kwargs))
 
         bac_serial_wrapper_logger.info(f"Successfully initialized BAC L2 (serial protocol) handler!")
+
+    def _use_line(self, line: serial.Serial):
+        """Talk to the beacon over this open port, with the timers of the settings."""
+        self.serial = line
+        T1:float = self.bac_l2_config["SOURCE_MAX_RESPONSE_MAX_UNIT_INTERVALS"] / line.baudrate
+        self.TRANSFER_REQUEST_TIMEOUT = T1
+        self.sender = BacMsgTransfer(self.bac_l2_config, serial_instance=line)
+        self.receiver = BacMsgReceiver(self.bac_l2_config, serial_instance=line)
 
     def _serial_config(self) -> dict:
         """pyserial arguments for the beacon's port, as the settings file gives them. A driver may resolve them."""
@@ -227,7 +231,7 @@ class BacHost():
                 received_char = self._host_resolve_enq_conflict()
                 if received_char == ACK:
                     break
-            if transfer_request_counter > MAX_TRANSFER_REQ_RETRIES:
+            if transfer_request_counter > self.MAX_ENQ_RETRIES:
                 raise BacL2Exception('Maximum transfer request retries exceeded!!')
             self.serial.write(ENQ)
             # Wait for ACK, with the timeout TRANSFER_REQUEST_TIMEOUT
