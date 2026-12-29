@@ -1,4 +1,4 @@
-from . import beacon_status, pertel_bac_l7
+from . import beacon_status, pertel_bac_l7, tgbv_discovery
 from .beacon_commands import BeaconCommand
 
 class TgbvBacL7(pertel_bac_l7.PertelBacL7):
@@ -13,6 +13,13 @@ class TgbvBacL7(pertel_bac_l7.PertelBacL7):
     def __init__(self, *args, **kwargs):
         super().__init__("TGBV", *args, **kwargs)
         self.beacon_id = bytes(6)
+
+    def _serial_config(self) -> dict:
+        """A named port ("COM1") is used as it is; "auto" is the USB adapter behind which a beacon answers."""
+        settings = super()._serial_config()
+        if settings['port'] != 'auto':
+            return settings
+        return tgbv_discovery.discover_serial_config(self.bac_l2_config)
 
     def _tgb_change_beacon_id(self) -> bytes:
         """Command ID 0x53"""

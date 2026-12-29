@@ -42,6 +42,5 @@ A new feature that breaks a rule needs a written reason.
 | Device | Found by itself? | Unplugged and back? | Clear error? |
 |---|---|---|---|
 | OPS1955 | yes ([how](ops1955_port_discovery.md)) | not checked; a stopped one is not noticed ([TODO](../TODO.md)) | yes, when its port is not found |
-| **TGBV** | **no: fixed `COM1` in `TGBV.json`** | yes, if it comes back on the same port | **no: the bare text of pyserial** |
-
-The TGBV has PostHoc's own weakness. It is in the [TODO](../TODO.md).
+| TGBV, port `"auto"` | yes ([how](tgbv_port_discovery.md)) | yes, on any port | yes |
+| TGBV, port `"COM1"` | no: a person chose the port | yes, if it comes back on the same port | no: the bare text of pyserial |

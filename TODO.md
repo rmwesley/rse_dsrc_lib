@@ -47,10 +47,10 @@ Facts: [docs/kapsch_personalisation.md](docs/kapsch_personalisation.md), design:
 ## Devices found by what they are (Wesley, 2026-12-29)
 
 The rules and the reason: [docs/posthoc_lessons.md](docs/posthoc_lessons.md).
-- [ ] **The TGBV has a fixed port**, `COM1` in `TGBV.json`: on another port it is not found. Add `"auto"`, as the OPS1955 has.
-      On this PC its adapter is a Prolific USB-to-serial (USB 067B:2303). That chip is in many cables, so its identity
-      only gives candidates: the beacon must answer before we accept a port.
-- [ ] **Say which device is missing**: today a missing TGBV gives pyserial's bare "could not open port 'COM1'".
+- [x] The TGBV finds its own port with `"auto"` ([docs/tgbv_port_discovery.md](docs/tgbv_port_discovery.md)), on a real one
+      on 2026-12-29. A named port still works.
+- [ ] Try `"auto"` on the real TGBV after moving its adapter to another USB socket, while the beacon service runs.
+- [ ] **Say which device is missing with a named port too**: a missing TGBV gives pyserial's bare "could not open port 'COM1'".
 
 ## Do first: vendor code outside the drivers
 

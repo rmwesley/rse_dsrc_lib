@@ -25,6 +25,8 @@ All paths are in `globals.py`.
   The OPS1955's port is `"auto"`: the host's end of the Kapsch service's com0com pair
   ([docs/ops1955_port_discovery.md](docs/ops1955_port_discovery.md)). `python -m rse_dsrc_lib.tools.check_ops1955_port`
   shows what it finds.
+  The TGBV's is `"auto"` too: the USB serial adapter behind which it answers, or a named port like `"COM1"`
+  ([docs/tgbv_port_discovery.md](docs/tgbv_port_discovery.md), `python -m rse_dsrc_lib.tools.check_tgbv_port`).
 - **Secrets** (master keys, Kapsch configs): obu_dsrc_security reads them from its own secrets folder,
   `C:\ProgramData\obu_dsrc_security`, provisioned by hand. Without it, importing the modules that reach
   `tc_manage_toll_domains` fails: it sets the default Toll Domain at import (TODO.md).
