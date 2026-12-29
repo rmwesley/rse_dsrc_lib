@@ -44,6 +44,14 @@ Facts: [docs/kapsch_personalisation.md](docs/kapsch_personalisation.md), design:
 - [ ] Is there a separate storage key, as OBUSetupLib says, or only the manufacturer's?
 - [ ] Personalise from `rse_remote`, once this works on real OBEs: who may do it, and where each result is kept.
 
+## Devices found by what they are (Wesley, 2026-12-29)
+
+The rules and the reason: [docs/posthoc_lessons.md](docs/posthoc_lessons.md).
+- [ ] **The TGBV has a fixed port**, `COM1` in `TGBV.json`: on another port it is not found. Add `"auto"`, as the OPS1955 has.
+      On this PC its adapter is a Prolific USB-to-serial (USB 067B:2303). That chip is in many cables, so its identity
+      only gives candidates: the beacon must answer before we accept a port.
+- [ ] **Say which device is missing**: today a missing TGBV gives pyserial's bare "could not open port 'COM1'".
+
 ## Do first: vendor code outside the drivers
 
 Priority (Wesley, 2026-12-21): clean this before a new feature or a third beacon, or each one adds to the mess. The rule

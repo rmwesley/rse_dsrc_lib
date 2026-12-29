@@ -1,6 +1,7 @@
 # Personalising Kapsch OBEs: design
 
 Facts and sources: [kapsch_personalisation.md](kapsch_personalisation.md).
+What we do not copy from Kapsch's PostHoc, and our rules: [posthoc_lessons.md](posthoc_lessons.md).
 
 ## Goal
 Write contract data and change the USET key so that an interruption, at any moment, is **seen, harmless and finished by
