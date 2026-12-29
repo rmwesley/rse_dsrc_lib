@@ -9,7 +9,7 @@ from obu_dsrc_security import config
 from obu_dsrc_security.efc_security.efc_key_derivation import compute_auk
 from obu_dsrc_security.efc_security.tis_dsrc_key_plaintext import compute_master_key_kcv
 
-from rse_dsrc_lib.dsrc_l7 import dsrc_l7_rse
+from rse_dsrc_lib.dsrc_l7 import dsrc_l7_rse, obe_diagnosis
 from rse_dsrc_lib.dsrc_l7.kapsch_perso import KapschPerso, KeyName, PersoError
 from rse_dsrc_lib.dsrc_l7.keyset_reading import access_credentials, read_keysets
 from rse_dsrc_lib.toll_charging_security.keyset_search import Match, Stamp, matching_keys
@@ -85,9 +85,8 @@ def run(monkeypatch, tmp_path, tmp_path_factory, capsys):
             (secrets / name).parent.mkdir(exist_ok=True)
             (secrets / name).write_text(json.dumps(content))
         app = SigningApp(obe)
-        monkeypatch.setattr(find_obe_keysets, 'read_keysets', partial(read_keysets, folder=tmp_path))
+        monkeypatch.setattr(obe_diagnosis, 'read_keysets', partial(read_keysets, folder=tmp_path))
         monkeypatch.setattr(find_obe_keysets, 'build_and_init_rse_app', lambda beacon: app)
-        monkeypatch.setattr(find_obe_keysets, 'WAIT_SECONDS', 0)
         monkeypatch.setattr('sys.argv', ['find_obe_keysets', 'TGBV', '--secrets', str(secrets), *words])
         find_obe_keysets.main()
         assert not app.bac_l7_driver.open

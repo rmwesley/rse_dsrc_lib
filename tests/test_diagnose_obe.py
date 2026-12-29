@@ -6,11 +6,12 @@ from functools import partial
 
 import pytest
 from kapsch_obe import CUSTOMER_KEY, MANUFACTURER_KEY, OTHER_KEY, App, KapschObe
+from obu_dsrc_security.dsrc_security.kapsch_http_uset_key_obtention import KapschHttpWsError
 
-from rse_dsrc_lib.dsrc_l7 import dsrc_l7_rse, kapsch_perso
+from rse_dsrc_lib.dsrc_l7 import dsrc_l7_rse, kapsch_perso, obe_diagnosis
 from rse_dsrc_lib.dsrc_l7.kapsch_perso import KeyName
 from rse_dsrc_lib.dsrc_l7.keyset_reading import read_keysets
-from rse_dsrc_lib.tools import diagnose_obe, find_obe_keysets
+from rse_dsrc_lib.tools import diagnose_obe
 
 KEYS = {KeyName.MANUFACTURER: MANUFACTURER_KEY, KeyName.CUSTOMER: CUSTOMER_KEY}
 NAMES = {MANUFACTURER_KEY: 'manufacturer', CUSTOMER_KEY: 'customer', OTHER_KEY: 'neither'}
@@ -20,13 +21,12 @@ M, C, OTHER = MANUFACTURER_KEY, CUSTOMER_KEY, OTHER_KEY
 @pytest.fixture
 def run(tmp_path, monkeypatch, capsys):
     """Run the command line on a simulated OBE; what it printed. The OBE's memory must stay as it was."""
-    monkeypatch.setattr(diagnose_obe, 'derive_key', lambda obe, model, name: KEYS[name])
-    monkeypatch.setattr(diagnose_obe, 'uset_key_elements', lambda model: [1, 2, 3])
-    monkeypatch.setattr(diagnose_obe, 'VIA_T2_EID', None)      # these tests count the elements from 1
-    monkeypatch.setattr(diagnose_obe, 'obu_model_of', lambda equipment_ref: f'MODEL_OF_{equipment_ref}')
+    monkeypatch.setattr(obe_diagnosis, 'derive_key', lambda obe, model, name: KEYS[name])
+    monkeypatch.setattr(obe_diagnosis, 'uset_key_elements', lambda model: [1, 2, 3])
+    monkeypatch.setattr(obe_diagnosis, 'VIA_T2_EID', None)      # these tests count the elements from 1
+    monkeypatch.setattr(obe_diagnosis, 'model_of', lambda obe: f'MODEL_OF_{obe.equipment_ref}')
     monkeypatch.setattr(diagnose_obe, 'load_keys', lambda args: ({}, {}))      # no toll keyset known
-    monkeypatch.setattr(find_obe_keysets, 'read_keysets', partial(read_keysets, folder=tmp_path))
-    monkeypatch.setattr(find_obe_keysets, 'WAIT_SECONDS', 0)
+    monkeypatch.setattr(obe_diagnosis, 'read_keysets', partial(read_keysets, folder=tmp_path))
     monkeypatch.setattr(diagnose_obe, 'KapschPerso', lambda app: kapsch_perso.KapschPerso(app, tmp_path))
     monkeypatch.setattr(dsrc_l7_rse.disk_transaction_persistence, 'add_t_apdu_data_to_transaction_data',
                         lambda *args: None)
@@ -126,8 +126,8 @@ def test_the_model_comes_from_the_obe_or_from_the_command(run):
 
 def test_without_the_key_service_no_key_is_tried(run, monkeypatch):
     def no_service(*args):
-        raise diagnose_obe.KapschHttpWsError('the USET key service does not answer')
-    monkeypatch.setattr(diagnose_obe, 'derive_key', no_service)
+        raise KapschHttpWsError('the USET key service does not answer')
+    monkeypatch.setattr(obe_diagnosis, 'derive_key', no_service)
     simulated = obe(M, M, M)
     with pytest.raises(SystemExit, match='stopped: the USET key service'):
         run(simulated)
@@ -135,7 +135,7 @@ def test_without_the_key_service_no_key_is_tried(run, monkeypatch):
 
 
 def test_the_via_t2_element_is_asked_only_by_name(run, monkeypatch):
-    monkeypatch.setattr(diagnose_obe, 'VIA_T2_EID', 1)
+    monkeypatch.setattr(obe_diagnosis, 'VIA_T2_EID', 1)
     printed = run(obe(OTHER, C, C))
     assert 'element 1 left out' in printed and 'element 1:' not in printed
     assert 'element 3: customer' in printed and 'every element has the customer key' in printed

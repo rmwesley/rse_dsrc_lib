@@ -37,12 +37,17 @@ class PersoError(Exception):
     """Personalisation stopped. The message says why and what to do, and holds no key."""
 
 
+class ObeMustRest(PersoError):
+    """It refused two commands in a row: a third one could block it."""
+
+
 @dataclass(frozen=True)
 class Obe:
     obu_id: str                 # equOBUId, hex
     manufacturer_id: int
     equipment_class: int
     key_ref: int                # AC_CR-KeyRef: its keys are derived from it
+    eids: frozenset[int] = field(default=frozenset(), compare=False)    # the elements it announces in its VST
 
     @property
     def equipment_ref(self) -> str:
@@ -100,7 +105,7 @@ class KapschPerso:
             for eid in elements:
                 await self._change_one(journal, eid, current, new, name)
 
-    async def diagnose(self, obe: Obe, elements: list[int], keys: dict[KeyName, bytes]) -> Diagnosis:
+    async def diagnose(self, obe: Obe, elements: list[int], keys: dict[KeyName, bytes], after_wait=False) -> Diagnosis:
         """Find which of these USET keys each element has. Writes nothing to the OBE.
 
         A USET key cannot be read, and only a SET uses it. So this signs a SET of an attribute the element does not
@@ -112,7 +117,7 @@ class KapschPerso:
         result = Diagnosis(not_tried=list(elements))
         order, refused = list(keys), False
         async with self._transaction(obe):
-            journal = Journal.of(obe.obu_id, self.folder)
+            journal = Journal.of(obe.obu_id, self.folder, after_wait)
             for eid in elements:
                 await self._check_absent(eid)
             for eid in elements:
@@ -195,8 +200,8 @@ class KapschPerso:
         """One SET signed with this USET key; its Return Status. Never sends one more when the OBE must rest,
         unless this key is known to be good (ends_refusals)."""
         if journal.must_rest and not ends_refusals:
-            raise PersoError(f'the OBE refused {journal.refusals} commands in a row, a third one would block it: wait, '
-                             'make sure of its key, then run this with --after-wait')
+            raise ObeMustRest(f'the OBE refused {journal.refusals} commands in a row, a third one would block it: let '
+                              'it rest, make sure of its key, then say so when you run this again (--after-wait)')
         nonce = int.from_bytes(await self.app.get_nonce(eid), 'big')
         credentials = perso_security_operations.compute_kapsch_uset_access_credentials_from_a_provided_uset(nonce, key)
         status = await self.app.send_set_request(eid, credentials, attributes, secret=secret)
@@ -227,7 +232,8 @@ class KapschPerso:
         obu_id = await read_obu_id(self.app, vst)
         if obu_id is None:
             raise PersoError('no element of this OBE gives its OBU id (attribute 24)')
-        return Obe(obu_id, config['manufacturerID'], config['equipmentClass'], key_ref)
+        eids = frozenset(application['eid'] for application in vst['applications'] if 'eid' in application)
+        return Obe(obu_id, config['manufacturerID'], config['equipmentClass'], key_ref, eids)
 
     def _decoded(self, value_hex: str) -> tuple:
         return self.app.efc_serializer.decode_attribute(bytes.fromhex(value_hex))

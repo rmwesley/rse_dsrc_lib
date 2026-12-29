@@ -88,6 +88,9 @@ signature is made another way.
 Several keysets can hold the same key, so several names can match one signature: what counts is that the configured one is
 among them, with key 111, the one we asked for.
 
+The answers are data (`dsrc_l7/obe_diagnosis.py`): the command lines print them, the beacon service of rse_remote sends them to
+the web app.
+
 `tools/diagnose_obe.py` starts with this same search, for any maker, then answers "which USET key?" for a Kapsch OBE: who can
 write to it.
 
@@ -101,6 +104,10 @@ From Wesley, 2026-12-29, and two OBEs of class 5113h read that day with `diagnos
 | 4 | 1 | `B28031000A8D` | TIS, TIS_VL | none asked | `Axxes_TIS`, 111, TIS_decimal |
 | 7 | 1 | `B28031000A72` | EasyGo | `Axxes_EG` accepted | `Axxes_EG`, 111, EN15509 |
 
+- **One CCC element at a time** (Wesley): the OBE follows its own GPS and swaps the CCC element, and with it the contract,
+  by country. In Germany's case it shows EID 3, `B2803100066F`. So one run only sees the CCC contract of where the OBE thinks it
+  is; the other CCC domains need it to be, or to believe it is, there. Wesley remembers a limit of two active CCC elements, from
+  the norm or from BALM: `check`, our norm notes do not have it.
 - **No USET key**: those are Kapsch's. Yunex OBEs are managed over the mobile network (GSM), not over DSRC. So
   `personalise_obe` is for Kapsch only, and says so. `diagnose_obe` reads the toll keys and leaves out the USET part.
 - **TIS is open**: EN 15509 level 0. The VST gives the EFC-CM alone, no AC_CR-KeyRef and no RndOBE, so there are no access
